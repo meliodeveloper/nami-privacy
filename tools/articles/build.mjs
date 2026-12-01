@@ -91,6 +91,8 @@ function renderer(knownIds) {
   // Raw HTML typed into an article is shown as text, never run.
   r.html = (html) => escapeHTML(html);
   r.link = (href, title, text) => {
+    const fn = /^#fn-(\d+)$/.exec(href || "");
+    if (fn) return `<sup><a class="fn-ref" href="#fn-${fn[1]}" aria-label="Source ${fn[1]}">${fn[1]}</a></sup>`;
     let url;
     try {
       url = new URL(href, SITE + "/reads/");
@@ -120,8 +122,18 @@ function renderer(knownIds) {
   return r;
 }
 
-function markdown(text, knownIds) {
-  return marked.parse(String(text || ""), { gfm: true, breaks: false, renderer: renderer(knownIds) });
+// A footnote after a fact: [1] is the first source. Not a link's
+// [words](...) or a picture's ![...]. One past the last source stays as typed.
+const FOOTNOTE = /(?<!!)\[(\d{1,2})\](?!\()/g;
+
+function hasFootnotes(article) {
+  return (article.sections || []).some((s) => new RegExp(FOOTNOTE.source).test(String(s.text || "")));
+}
+
+function markdown(text, knownIds, count = 0) {
+  // The space before a footnote goes, so the number sits on the word.
+  const source = String(text || "").replace(/[ \t]*(?<!!)\[(\d{1,2})\](?!\()/g, (whole, n) => (Number(n) >= 1 && Number(n) <= count ? `[${n}](#fn-${n})` : whole));
+  return marked.parse(source, { gfm: true, breaks: false, renderer: renderer(knownIds) });
 }
 
 // After the second section the page shows a short "Get the app" banner;
@@ -141,7 +153,7 @@ function body(article, knownIds) {
         heading = `<h2 class="section-title" id="${anchor}">${escapeHTML(section.heading)}</h2>\n`;
       }
       const mark = index === 1 && count > 2 ? "\n" + CTA_MARK : "";
-      return `<section>\n${heading}${markdown(section.text, knownIds)}</section>${mark}`;
+      return `<section>\n${heading}${markdown(section.text, knownIds, (article.sources || []).length)}</section>${mark}`;
     })
     .join("\n");
 }
@@ -275,7 +287,12 @@ function page(article, all, knownIds) {
     checked,
     checked_long: longDate(checked),
     author_name: config.author.byline || config.author.name,
-    sources: (article.sources || []).filter((s) => s && s.name).map((s) => ({ name: s.name, url: /^https:\/\//.test(s.url || "") ? s.url : "" })),
+    // n keeps each source's place in the list, so footnote [2] is always
+    // the second one.
+    sources: (article.sources || [])
+      .map((s, i) => ({ n: i + 1, name: (s && s.name) || "", url: s && /^https:\/\//.test(s.url || "") ? s.url : "" }))
+      .filter((s) => s.name),
+    footnotes: hasFootnotes(article),
     faq: SEO.faq(article),
     related: relatedTo(article, all).map((r) => ({
       article_id: r.id,

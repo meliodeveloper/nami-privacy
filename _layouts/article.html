@@ -60,12 +60,21 @@
       {{ page.body_html | replace: "<!--nami-cta-->", inline_cta }}
       <section class="sources">
         {%- if page.sources.size > 0 %}
+        {%- if page.footnotes %}
+        <p class="sources-label">Footnotes</p>
+        <ol class="footnotes">
+          {%- for s in page.sources %}
+          <li id="fn-{{ s.n }}" value="{{ s.n }}">{% if s.url != "" %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name | escape }}</a>{% else %}{{ s.name | escape }}{% endif %}</li>
+          {%- endfor %}
+        </ol>
+        {%- else %}
         <p class="sources-label">Sources</p>
         <ul>
           {%- for s in page.sources %}
           <li>{% if s.url != "" %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name | escape }}</a>{% else %}{{ s.name | escape }}{% endif %}</li>
           {%- endfor %}
         </ul>
+        {%- endif %}
         {%- endif %}
         <p class="stamp">{% if page.checked_long != "" %}Checked {{ page.checked_long }}. {% endif %}General information, not financial advice.</p>
       </section>
