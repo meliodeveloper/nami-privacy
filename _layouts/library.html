@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+{%- comment -%}
+  The list of Nami articles: the site's front page (/) and /reads/, which
+  the app opens. Built from _articles (see tools/articles/build.mjs), so
+  search engines see every article and its link; assets/reads.js swaps in
+  the live list when the page opens. /reads/?id=<id> also lands here:
+  an article that already has its own page goes there straight away, and
+  one published in the last half hour is drawn from the live list.
+{%- endcomment -%}
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      // An article address (?id=...): go to the article's own page if it
+      // has one, keeping anything else after the "?" (such as in_app).
+      var params = new URLSearchParams(location.search);
+      var id = params.get("id");
+      if (!id) return;
+      var built = {{ site.articles | map: "article_id" | jsonify }};
+      if (built.indexOf(id) !== -1) {
+        params.delete("id");
+        var rest = params.toString();
+        location.replace("{{ '/reads/' | relative_url }}" + encodeURIComponent(id) + "/" + (rest ? "?" + rest : "") + location.hash);
+        return;
+      }
+      // Otherwise hide the list straight away, before the article arrives.
+      document.documentElement.classList.add("is-article");
+    })();
+  </script>
+  <style>.is-article .list-only { display: none; }</style>
+  {%- assign listed = site.articles | where_exp: "a", "a.listed == true" | sort: "order" -%}
+  {%- assign explainers = site.articles | where_exp: "a", "a.listed != true" | sort: "order" -%}
+  {%- capture canonical %}{{ '/' | absolute_url }}{% endcapture %}
+  {%- capture image %}{{ '/reads/art/reads.jpg' | absolute_url }}{% endcapture %}
+  {% include seo-head.html title="Nami Articles: UK money explained plainly | Pay, tax and saving" og_title="Nami Articles" description="Plain-English guides to UK pay, tax codes, payslips, student loans, pensions, overdrafts, pay later and saving, checked against GOV.UK. From Nami: Spending Tracker." canonical=canonical image=image type="website" %}
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#FCFCFB" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171613" media="(prefers-color-scheme: dark)" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" />
+  {% include site-style.html %}
+  {% include reads-style.html %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": {{ '/#publisher' | absolute_url | jsonify }},
+        "name": "Melio Labs Ltd",
+        "url": "https://nami.meliolabs.io",
+        "logo": {{ '/assets/nami-icon.png' | absolute_url | jsonify }},
+        "email": "contact@meliolabs.io",
+        "sameAs": ["https://apps.apple.com/gb/app/id6761417773", "https://www.instagram.com/trynami.app/"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": {{ '/#website' | absolute_url | jsonify }},
+        "url": {{ '/' | absolute_url | jsonify }},
+        "name": "Nami Articles",
+        "inLanguage": "en-GB",
+        "publisher": { "@id": {{ '/#publisher' | absolute_url | jsonify }} }
+      },
+      {
+        "@type": "CollectionPage",
+        "@id": {{ '/#page' | absolute_url | jsonify }},
+        "url": {{ '/' | absolute_url | jsonify }},
+        "name": "Nami Articles",
+        "isPartOf": { "@id": {{ '/#website' | absolute_url | jsonify }} },
+        "mainEntity": {
+          "@type": "ItemList",
+          "itemListElement": [
+          {%- for a in listed %}
+            { "@type": "ListItem", "position": {{ forloop.index }}, "url": {{ a.canonical | jsonify }}, "name": {{ a.title | jsonify }} }{% unless forloop.last %},{% endunless %}
+          {%- endfor %}
+          ]
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+{% include reads-chrome-top.html %}
+
+<div id="reads-root">
+  <div class="list-only">
+    <div class="hero"><img src="{{ '/reads/art/reads.jpg' | relative_url }}" alt="" /></div>
+    <header class="page-head">
+      <h1>Nami Articles</h1>
+      <p>Short, plain articles about pay, tax, spending, borrowing and saving in the UK.</p>
+      <p class="page-actions app-only-hide"><a class="get-nami-btn" href="{{ site.data.cta.store }}" data-cta="home-top">{{ site.data.cta.button | escape }}</a></p>
+      <p class="page-note app-only-hide">From <a href="https://nami.meliolabs.io">Nami: Spending Tracker</a>. Looking for something else? <a href="{{ '/privacy/' | relative_url }}">Privacy policy</a> &middot; <a href="{{ '/support/' | relative_url }}">Support</a></p>
+    </header>
+    <div id="library-root">
+      {%- comment -%} The copy the site was built with, shown until the live list arrives (or if it can't). {%- endcomment -%}
+      <div class="library">
+      {%- assign topics = "pay_tax,spending,borrowing,saving" | split: "," -%}
+      {%- for topic in topics %}
+      {%- assign in_topic = listed | where: "topic", topic -%}
+      {%- if in_topic.size > 0 %}
+        <section class="library-group" id="{{ topic }}">
+          <h2>{{ in_topic.first.topic_label | escape }}</h2>
+          <div class="cards">
+          {%- for r in in_topic %}
+            <a class="card" href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">
+              <div class="card-art"><img src="{{ r.thumb }}" alt="" loading="lazy" /></div>
+              <div class="card-body">
+                <div class="chips"><span class="chip">{{ r.topic_label | escape }}</span><span class="chip">{{ r.minutes }} min read</span></div>
+                <h3>{{ r.title | escape }}</h3>
+                <p>{{ r.dek | escape }}</p>
+              </div>
+            </a>
+          {%- endfor %}
+          </div>
+        </section>
+      {%- endif %}
+      {%- endfor %}
+      {%- if explainers.size > 0 %}
+        <section class="library-group" id="explained">
+          <h2>Words explained</h2>
+          <ul class="explainers">
+          {%- for r in explainers %}
+            <li><a href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">{{ r.title | escape }}</a>{% if r.dek != "" %}<span>{{ r.dek | escape }}</span>{% endif %}</li>
+          {%- endfor %}
+          </ul>
+        </section>
+      {%- endif %}
+      </div>
+    </div>
+    <div class="library-cta">{% include get-nami.html kind="card" %}</div>
+  </div>
+</div>
+
+{% include get-nami.html kind="sticky" %}
+
+{% include reads-chrome-footer.html %}
+
+{% include reads-scripts.html %}
+</body>
+</html>

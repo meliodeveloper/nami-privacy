@@ -1,0 +1,62 @@
+# Keeps the static article pages in step with the article editor.
+#
+# Every half hour (and on demand from the Actions tab) this reads the
+# published articles from Nami's Supabase and rewrites _articles/ with
+# tools/articles/build.mjs. If anything changed (an article published,
+# edited or taken down), it commits that to main, and GitHub Pages
+# republishes the site with the new pages, sitemap and llms.txt.
+#
+# Nothing to set up: it uses the public read the site already uses.
+name: Article pages
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/articles/**"
+      - "assets/article-seo.js"
+      - ".github/workflows/articles.yml"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: article-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: tools/articles
+        run: npm ci --no-audit --no-fund
+      - name: Build article pages
+        run: node tools/articles/build.mjs
+      - name: Publish any change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- _articles)" ]; then
+            echo "Article pages are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- _articles
+          git commit -m "Article pages: refresh from the editor"
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push origin HEAD:main && break
+            sleep $((i * 5))
+          done
+          # Ask Pages to rebuild in case a push by this workflow does not.
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true

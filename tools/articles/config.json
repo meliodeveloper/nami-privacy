@@ -1,0 +1,13 @@
+{
+  "site": "https://namiarticles.meliolabs.io",
+  "author": {
+    "type": "Organization",
+    "name": "The Nami team",
+    "byline": "the Nami team",
+    "url": "https://nami.meliolabs.io"
+  },
+  "publisher": {
+    "name": "Melio Labs Ltd",
+    "url": "https://nami.meliolabs.io"
+  }
+}

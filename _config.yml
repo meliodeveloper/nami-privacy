@@ -1,12 +1,17 @@
-# Nami support site. Pages without front matter (the privacy policy and
-# support pages) are copied as they are. The only thing Jekyll builds here
-# is Nami Reads: one file per read in _reads, published as a web page at
-# /reads/<id>/ and listed for the app in /reads/index.json.
+# Nami Articles site (namiarticles.meliolabs.io). The front page lists the
+# articles; /privacy/ and /support/ are copied as they are. Each published
+# article is a static page at /reads/<id>/, built from _articles (written
+# by tools/articles/build.mjs from the editor). See READS.md.
 title: "Nami: Spending Tracker"
 url: "https://namiarticles.meliolabs.io"
 baseurl: ""
 collections:
+  # The frozen copy app versions up to 2.3.0 read (reads/index.json only).
   reads:
+    output: false
+  # Every published article, written by tools/articles/build.mjs from the
+  # editor. Each becomes a static page at /reads/<id>/.
+  articles:
     output: true
     permalink: /reads/:name/
 exclude:
@@ -14,8 +19,9 @@ exclude:
   - tools
   - Gemfile
   - Gemfile.lock
+  - node_modules
 defaults:
   - scope:
-      type: reads
+      type: articles
     values:
-      layout: read
+      layout: article
