@@ -1,0 +1,17 @@
+{
+  "_about": "The 'Download Nami' prompts on the articles site. Used by the article and list pages (Liquid) and by assets/reads.js (window.NAMI_CTA), so every article, new or old, gets them. Hidden when a page is opened inside the Nami app.",
+  "store": "https://apps.apple.com/gb/app/id6761417773",
+  "button": "Download Nami free",
+  "short_button": "Get the app",
+  "heading": "See where your money goes",
+  "fine": "Free to download on iPhone and iPad.",
+  "inline": "Nami shows what you've spent, what's coming out and what's left until payday.",
+  "sticky": "Nami: see where your money goes",
+  "topics": {
+    "pay_tax": "Nami reads your payslip and shows where every pound of your pay goes, so you can spot a wrong tax code early.",
+    "spending": "Nami shows what's left until payday and the subscriptions you forgot, so the last week stops being a surprise.",
+    "borrowing": "Nami shows what's coming out before payday, so overdraft fees and missed payments don't catch you out.",
+    "saving": "Nami shows what you can set aside each payday, and keeps your savings and spending in one place."
+  },
+  "home": "Nami is the money app behind these articles. It shows what you've spent, what's coming out and what's left until payday."
+}

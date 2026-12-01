@@ -69,8 +69,18 @@
     return SITE + "/reads/art/" + scene(article) + (thumb ? "-thumb" : "") + ".jpg";
   }
 
+  // Articles with their own static page (built from the editor every half
+  // hour by tools/articles/build.mjs) link there; one published since the
+  // last build is drawn from the live list at /reads/?id=<id>.
+  const BUILT = new Set(window.NAMI_BUILT || []);
+
   function readURL(id) {
+    if (BUILT.has(id)) return SITE + "/reads/" + encodeURIComponent(id) + "/" + (inApp ? "?in_app=1" : "");
     return SITE + "/reads/?id=" + encodeURIComponent(id) + (inApp ? "&in_app=1" : "");
+  }
+
+  function homeURL() {
+    return SITE + "/" + (inApp ? "?in_app=1" : "");
   }
 
   function words(article) {
@@ -161,7 +171,7 @@
     return el("div", { class: "chips" }, [
       el("span", { class: "chip chip-brand" }, [
         el("img", { src: SITE + "/assets/nami-icon.png", alt: "" }),
-        "Nami Reads",
+        "Nami Articles",
       ]),
       el("span", { class: "chip", text: TOPICS[article.topic] || article.topic }),
       el("span", { class: "chip", text: article.listed === false ? "Explainer" : minutes(article) + " min read" }),
@@ -179,6 +189,58 @@
     ]);
   }
 
+  // ---------- "Download Nami" ----------
+
+  // The same prompts as _includes/get-nami.html, from _data/cta.json
+  // (window.NAMI_CTA). Hidden inside the app by the app-only-hide class.
+  const CTA = window.NAMI_CTA;
+
+  function ctaNode(kind, topic) {
+    if (!CTA) return null;
+    const icon = (size) => el("img", { src: SITE + "/assets/nami-icon.png", alt: "", width: size, height: size });
+    if (kind === "inline") {
+      return el("aside", { class: "get-nami-inline app-only-hide", "aria-label": "Get the Nami app" }, [
+        icon(36),
+        el("p", { text: CTA.inline }),
+        el("a", { class: "get-nami-btn small", href: CTA.store, "data-cta": "inline", text: CTA.short_button }),
+      ]);
+    }
+    return el("aside", { class: "get-nami app-only-hide", "aria-label": "Get the Nami app" }, [
+      icon(64),
+      el("div", {}, [
+        el("h2", { text: CTA.heading }),
+        el("p", { text: (CTA.topics || {})[topic] || CTA.home }),
+        el("a", { class: "get-nami-btn", href: CTA.store, "data-cta": "card", text: CTA.button }),
+        el("p", { class: "get-nami-fine", text: CTA.fine }),
+      ]),
+    ]);
+  }
+
+  // The bar along the bottom: shows once the reader is a screen or so in,
+  // and stays away for a week after it is closed.
+  function sticky() {
+    const bar = document.getElementById("getNamiSticky");
+    if (!bar || inApp) return;
+    let closedAt = 0;
+    try {
+      closedAt = Number(localStorage.getItem("namiStickyClosed")) || 0;
+    } catch (_) {}
+    if (Date.now() - closedAt < 7 * 24 * 3600 * 1000) return;
+    const onScroll = () => {
+      if (window.scrollY > window.innerHeight * 0.8) {
+        bar.hidden = false;
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    bar.querySelector(".get-nami-close").addEventListener("click", () => {
+      bar.hidden = true;
+      try {
+        localStorage.setItem("namiStickyClosed", String(Date.now()));
+      } catch (_) {}
+    });
+  }
+
   // ---------- the article ----------
 
   function articleNode(article, all) {
@@ -192,7 +254,7 @@
     root.append(hero);
 
     const head = el("header", { class: "read-head" }, [
-      el("a", { class: "back", href: SITE + "/reads/" + (inApp ? "?in_app=1" : "") }, ["‹ All reads"]),
+      el("a", { class: "back", href: homeURL() }, ["‹ All articles"]),
       chips(article),
       el("h1", { text: article.title }),
       article.dek ? el("p", { class: "dek", text: article.dek }) : null,
@@ -200,12 +262,17 @@
     root.append(head);
 
     const body = el("div", { class: "read-body" });
-    for (const section of article.sections || []) {
+    const sections = article.sections || [];
+    sections.forEach((section, index) => {
       const block = el("section");
       if (section.heading) block.append(el("h2", { class: "section-title", text: section.heading }));
       block.append(markdown(section.text));
       body.append(block);
-    }
+      if (index === 1 && sections.length > 2) {
+        const inline = ctaNode("inline");
+        if (inline) body.append(inline);
+      }
+    });
 
     const sources = (article.sources || []).filter((s) => s && s.name);
     const foot = el("section", { class: "sources" });
@@ -227,13 +294,15 @@
       })
     );
     body.append(foot);
+    const card = ctaNode("card", article.topic);
+    if (card) body.append(card);
     root.append(body);
 
     const related = relatedTo(article, all || []);
     if (related.length) {
       root.append(
         el("aside", { class: "related" }, [
-          el("h2", { text: "Related reads" }),
+          el("h2", { text: "More articles" }),
           el("div", { class: "cards" }, related.map(card)),
         ])
       );
@@ -284,8 +353,36 @@
   // ---------- the page ----------
 
   async function start() {
+    sticky();
     const mount = document.getElementById("reads-root");
     if (!mount) return;
+    // An article's own page: it is already drawn from the last build.
+    // Redraw it only if the article has been edited since.
+    const builtId = mount.dataset.id;
+    if (builtId) {
+      let live;
+      try {
+        live = await publishedArticles();
+      } catch (_) {
+        return; // The built copy stays.
+      }
+      const article = live.find((a) => a.id === builtId);
+      if (!article) {
+        mount.replaceChildren(
+          el("div", { class: "notice" }, [
+            el("h1", { text: "This article isn\u2019t available" }),
+            el("p", { text: "It may have been moved or taken down." }),
+            el("p", {}, [el("a", { href: homeURL(), text: "See all articles" })]),
+          ])
+        );
+        return;
+      }
+      if (article.updated_at !== mount.dataset.updated) {
+        document.title = article.title + " | Nami Articles";
+        mount.replaceChildren(articleNode(article, live));
+      }
+      return;
+    }
     const id = params.get("id");
     if (id) {
       document.documentElement.classList.add("is-article");
@@ -298,7 +395,7 @@
       if (id) {
         mount.replaceChildren(
           el("div", { class: "notice" }, [
-            el("h1", { text: "This read didn't load" }),
+            el("h1", { text: "This article didn\u2019t load" }),
             el("p", { text: "Check your connection and try again." }),
             el("p", {}, [el("a", { href: location.href, text: "Try again" })]),
           ])
@@ -311,14 +408,14 @@
       if (!article) {
         mount.replaceChildren(
           el("div", { class: "notice" }, [
-            el("h1", { text: "This read isn't available" }),
+            el("h1", { text: "This article isn\u2019t available" }),
             el("p", { text: "It may have been moved or taken down." }),
-            el("p", {}, [el("a", { href: SITE + "/reads/" + (inApp ? "?in_app=1" : ""), text: "See all reads" })]),
+            el("p", {}, [el("a", { href: homeURL(), text: "See all articles" })]),
           ])
         );
         return;
       }
-      document.title = article.title + ", Nami Reads";
+      document.title = article.title + " | Nami Articles";
       const description = document.querySelector('meta[name="description"]');
       if (description && article.dek) description.setAttribute("content", article.dek);
       mount.replaceChildren(articleNode(article, all));
@@ -329,7 +426,7 @@
       target.replaceChildren(
         all.length
           ? listNode(all)
-          : el("div", { class: "notice" }, [el("p", { text: "No reads are published right now. Check back soon." })])
+          : el("div", { class: "notice" }, [el("p", { text: "No articles are published right now. Check back soon." })])
       );
     }
   }

@@ -1,18 +1,53 @@
-# Nami Reads
+# Nami Articles (called Reads inside the app)
 
-**Since 24 November 2026, reads are written, published and edited in the
-article editor: https://namiarticles.meliolabs.io/reads/editor/**
-Articles live in Nami's Supabase (`public.articles`), the site draws them at
-`/reads/?id=<id>`, and the app reads them from `reads_catalogue()`. Nothing
-here needs editing to publish an article.
+**Articles are written, published and edited in the article editor:
+https://namiarticles.meliolabs.io/reads/editor/**
+Nothing in this repository needs touching to publish an article.
 
-What stays in this repo:
+## How an article reaches the web
 
-- `_reads/*.md` and `reads/index.json`: the frozen copy that app versions up
-  to 2.3.0 still read. Their old addresses (`/reads/<id>/`) forward to the
-  live page.
-- `reads/art/`: the drawn scenes the editor offers as the picture at the top
-  (`topic-*` are the default for each topic). New scenes: `tools/read-art/`.
+1. You press Publish in the editor. The article is saved in Nami's Supabase
+   (`public.articles`) and the app shows it within the hour.
+2. Every half hour, the "Article pages" GitHub Action
+   (`.github/workflows/articles.yml`) runs `tools/articles/build.mjs`, which
+   writes one file per published article to `_articles/` and commits it.
+   GitHub Pages then publishes it at `/reads/<address>/`.
+3. Until then, `/reads/?id=<address>` shows the article straight from the
+   editor, and the built page always checks for newer words when it opens.
+
+## What every article gets automatically
+
+- Its own page at `/reads/<address>/`, readable without JavaScript, so
+  search engines and AI assistants can read it.
+- A title (`<title> | Nami Articles`), a search description (the
+  subtitle), a canonical address, and a social card (Open Graph and X)
+  using its picture.
+- Structured data: Article (byline, publisher, published, updated and
+  checked dates, sources), BreadcrumbList, and FAQPage built from every
+  heading that ends in "?" and the paragraph under it.
+- "Questions this answers" at the top when it has two or more question
+  headings, More articles cards, and an entry in `/sitemap.xml` and
+  `/llms.txt` (the list AI assistants read).
+- Download Nami prompts: a short banner after the second section, a card
+  at the end, and a bar along the bottom once the reader scrolls. The words
+  are in `_data/cta.json`. Inside the app they are hidden.
+
+The editor's "Search and AI answers" card checks the parts only the writer
+can do: a title under 60 characters, a subtitle of 70 to 160, question
+headings answered in their first paragraph, a link to another article,
+sources, a recent checked date and enough words. The same rules are in
+`assets/article-seo.js`.
+
+The byline and publisher are in `tools/articles/config.json`.
+
+## Other files
+
+- `/` is the list of articles; `/reads/` is the same list (the app opens
+  it); `/privacy/` is the privacy policy; `/support/` is support.
+- `_reads/*.md` and `reads/index.json`: the frozen copy app versions up to
+  2.3.0 still read.
+- `reads/art/`: the drawn scenes the editor offers (`topic-*` are the
+  default for each topic). New scenes: `tools/read-art/`.
 - `assets/reads.js` (article and list pages), `assets/editor.js` (the
   editor), `assets/nami-config.js` (the public project address and key).
 

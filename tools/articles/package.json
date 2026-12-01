@@ -1,0 +1,9 @@
+{
+  "name": "nami-articles-build",
+  "private": true,
+  "description": "Turns the published Nami articles into static web pages (see build.mjs).",
+  "type": "module",
+  "dependencies": {
+    "marked": "12.0.2"
+  }
+}

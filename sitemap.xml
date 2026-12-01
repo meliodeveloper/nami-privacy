@@ -1,0 +1,27 @@
+---
+layout: null
+permalink: /sitemap.xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  {%- assign newest = site.articles | sort: "modified" | last %}
+  <url>
+    <loc>{{ '/' | absolute_url }}</loc>
+    {%- if newest %}
+    <lastmod>{{ newest.modified }}</lastmod>
+    {%- endif %}
+  </url>
+  {%- assign articles = site.articles | sort: "order" %}
+  {%- for a in articles %}
+  <url>
+    <loc>{{ a.canonical }}</loc>
+    <lastmod>{{ a.modified }}</lastmod>
+  </url>
+  {%- endfor %}
+  <url>
+    <loc>{{ '/support/' | absolute_url }}</loc>
+  </url>
+  <url>
+    <loc>{{ '/privacy/' | absolute_url }}</loc>
+  </url>
+</urlset>

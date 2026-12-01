@@ -981,7 +981,37 @@
     }
   }
 
+  // ---------- search and AI answers ----------
+
+  // The checklist from assets/article-seo.js (the same rules the site's
+  // page builder uses), and how the article would look as a Google result.
+  function drawSeo() {
+    const SEO = window.NamiArticleSEO;
+    if (!SEO) return;
+    const title = String(model.title || "").trim() || "Your title";
+    const full = title + " | Nami Reads";
+    const preview = $("seoPreview");
+    preview.replaceChildren(
+      Object.assign(document.createElement("div"), { className: "u", textContent: "namiarticles.meliolabs.io \u203a reads \u203a " + (model.id || "address") }),
+      Object.assign(document.createElement("div"), { className: "t", textContent: full.length > 62 ? full.slice(0, 60) + "\u2026" : full }),
+      Object.assign(document.createElement("div"), { className: "d", textContent: SEO.description(model) || "Write a subtitle: it becomes this description." })
+    );
+    const items = SEO.checks(model);
+    const done = items.filter((c) => c.ok).length;
+    $("seoScore").textContent = done === items.length ? "Ready for search: all " + items.length + " done" : done + " of " + items.length + " done";
+    $("seoChecks").replaceChildren(
+      ...items.map((c) => {
+        const li = document.createElement("li");
+        li.className = c.ok ? "ok" : "todo";
+        li.append(c.label);
+        if (c.tip) li.append(Object.assign(document.createElement("small"), { textContent: c.tip }));
+        return li;
+      })
+    );
+  }
+
   function drawPreview() {
+    drawSeo();
     const box = $("preview");
     try {
       box.replaceChildren(window.NamiReads.articleNode(model, []));
@@ -1010,6 +1040,7 @@
     const out = [];
     if (!String(model.title || "").trim()) out.push("Give it a title.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(model.id || "")) out.push("The address needs lower case words and hyphens only, e.g. personal-allowance.");
+    if (["art", "editor", "img", "index"].includes(model.id)) out.push("That address is used by the site itself. Pick another, e.g. " + model.id + "-guide.");
     if (publishing) {
       if (!model.sections.some((s) => String(s.text || "").trim())) out.push("Write at least one section before publishing.");
       if (model.sections.some((s) => String(s.text || "").includes("Describe the picture")))

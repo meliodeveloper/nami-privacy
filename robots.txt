@@ -1,0 +1,28 @@
+---
+layout: null
+permalink: /robots.txt
+---
+# Nami Articles. Every article is public and may be read, indexed and quoted,
+# by search engines and by AI assistants alike.
+User-agent: *
+Allow: /
+Disallow: /reads/editor/
+Disallow: /review/
+
+# AI assistants and answer engines are welcome to read and cite the articles.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+Allow: /
+Disallow: /reads/editor/
+Disallow: /review/
+
+Sitemap: {{ '/sitemap.xml' | absolute_url }}

@@ -1,0 +1,334 @@
+// Turns every published Nami article into a static web page that search
+// engines and AI answer engines can read without running JavaScript.
+//
+//   node tools/articles/build.mjs
+//
+// Reads the published articles from Nami's Supabase (the same public read
+// the site and the app use), and writes one file per article to
+// _articles/<id>.html. Jekyll publishes each at /reads/<id>/ with the
+// article layout (_layouts/article.html): its own title, search
+// description, canonical address, social card, Article, FAQPage and
+// BreadcrumbList structured data, and links to related articles. The
+// sitemap, robots.txt and llms.txt are built from the same files.
+//
+// The GitHub Action in .github/workflows/articles.yml runs this every half
+// hour and commits any change, so an article published or edited in the
+// editor reaches its web page without anyone touching this repository.
+// The page also checks the live article when it opens, so a reader never
+// sees older words than the editor holds.
+//
+// Nothing to configure for normal use. tools/articles/config.json holds the
+// byline and publisher used in the structured data.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { marked } from "marked";
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../..");
+const SEO = require(path.join(repo, "assets/article-seo.js"));
+const config = JSON.parse(fs.readFileSync(path.join(here, "config.json"), "utf8"));
+const SITE = config.site.replace(/\/$/, "");
+
+// The public address and key from assets/nami-config.js (the publishable
+// key that already ships in the app; row level security only lets it read
+// published articles).
+const siteConfig = fs.readFileSync(path.join(repo, "assets/nami-config.js"), "utf8");
+const SUPABASE_URL = /supabaseUrl:\s*"([^"]+)"/.exec(siteConfig)[1];
+const PUBLISHABLE_KEY = /publishableKey:\s*"([^"]+)"/.exec(siteConfig)[1];
+const MADE_ART = SUPABASE_URL + "/storage/v1/object/public/article-images/art/";
+
+const OUT = path.join(repo, "_articles");
+// Folders under /reads/ that an article address must never take.
+const RESERVED = new Set(["art", "editor", "img", "index", "index.json"]);
+
+const TOPICS = { pay_tax: "Pay & tax", spending: "Spending", borrowing: "Borrowing", saving: "Saving" };
+
+async function published() {
+  const url =
+    SUPABASE_URL +
+    "/rest/v1/articles?select=id,listed,title,dek,topic,art,sort_order,minutes,sources,sections,checked,review_by,related,published_at,updated_at,created_at" +
+    "&status=eq.published&order=sort_order.asc,id.asc";
+  const response = await fetch(url, { headers: { apikey: PUBLISHABLE_KEY, Accept: "application/json" } });
+  if (!response.ok) throw new Error("Supabase answered " + response.status + ": " + (await response.text()));
+  return response.json();
+}
+
+// ---------- words to HTML ----------
+
+const escapeHTML = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function slug(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+}
+
+// A link to an article on this site (or an address it used to have), as
+// the article's clean address. Null for anything else.
+function articleIdFromLink(url) {
+  const sites = [SITE, "https://meliodeveloper.github.io/nami-privacy"];
+  for (const base of sites) {
+    const site = new URL(base);
+    const prefix = site.pathname.replace(/\/$/, "") + "/reads/";
+    if (url.origin !== site.origin || !url.pathname.startsWith(prefix)) continue;
+    const rest = url.pathname.slice(prefix.length).replace(/\/$/, "");
+    if (!rest) return url.searchParams.get("id") || "";
+    if (/^[a-z0-9-]+$/.test(rest)) return rest;
+  }
+  return null;
+}
+
+function renderer(knownIds) {
+  const r = new marked.Renderer();
+  // Raw HTML typed into an article is shown as text, never run.
+  r.html = (html) => escapeHTML(html);
+  r.link = (href, title, text) => {
+    let url;
+    try {
+      url = new URL(href, SITE + "/reads/");
+    } catch {
+      return text;
+    }
+    if (!/^(https?|mailto):$/.test(url.protocol)) return text;
+    const id = articleIdFromLink(url);
+    if (id === "") return `<a class="read-link" href="/reads/">${text}</a>`;
+    if (id) {
+      const local = knownIds.has(id) ? `/reads/${id}/` : `/reads/?id=${encodeURIComponent(id)}`;
+      return `<a class="read-link" href="${escapeHTML(local + url.hash)}">${text}</a>`;
+    }
+    const t = title ? ` title="${escapeHTML(title)}"` : "";
+    return `<a href="${escapeHTML(url.href)}"${t} target="_blank" rel="noopener">${text}</a>`;
+  };
+  r.image = (href, title, text) => {
+    if (!/^https:\/\//.test(href || "")) return "";
+    return `<img src="${escapeHTML(href)}" alt="${escapeHTML(text)}" loading="lazy" />`;
+  };
+  // A picture on its own line becomes a figure; its description is the caption.
+  r.paragraph = (text) => {
+    const only = /^<img src="[^"]*" alt="([^"]*)" loading="lazy" \/>$/.exec(text.trim());
+    if (only) return `<figure>${text.trim()}${only[1] ? `<figcaption>${only[1]}</figcaption>` : ""}</figure>\n`;
+    return `<p>${text}</p>\n`;
+  };
+  return r;
+}
+
+function markdown(text, knownIds) {
+  return marked.parse(String(text || ""), { gfm: true, breaks: false, renderer: renderer(knownIds) });
+}
+
+// After the second section the page shows a short "Get the app" banner;
+// the layout swaps this marker for it (none in a one or two section article).
+const CTA_MARK = "<!--nami-cta-->";
+
+function body(article, knownIds) {
+  const used = new Set();
+  const count = (article.sections || []).length;
+  return (article.sections || [])
+    .map((section, index) => {
+      let heading = "";
+      if (section.heading) {
+        let anchor = slug(section.heading) || "section";
+        while (used.has(anchor)) anchor += "-2";
+        used.add(anchor);
+        heading = `<h2 class="section-title" id="${anchor}">${escapeHTML(section.heading)}</h2>\n`;
+      }
+      const mark = index === 1 && count > 2 ? "\n" + CTA_MARK : "";
+      return `<section>\n${heading}${markdown(section.text, knownIds)}</section>${mark}`;
+    })
+    .join("\n");
+}
+
+// ---------- the page's data ----------
+
+function scene(article) {
+  return article.art || "topic-" + String(article.topic || "").replace(/_/g, "-");
+}
+
+function artURL(article, thumb) {
+  const art = String(article.art || "");
+  if (art.startsWith(MADE_ART) && /\.jpg$/.test(art)) return thumb ? art.replace(/\.jpg$/, "-thumb.jpg") : art;
+  return SITE + "/reads/art/" + scene(article) + (thumb ? "-thumb" : "") + ".jpg";
+}
+
+function isoDate(value) {
+  if (!value) return null;
+  const d = new Date(String(value).length === 10 ? value + "T12:00:00Z" : value);
+  return isNaN(d) ? null : d.toISOString();
+}
+
+function longDate(value) {
+  const iso = isoDate(value);
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+}
+
+function latest(...values) {
+  return values.map(isoDate).filter(Boolean).sort().pop() || null;
+}
+
+function minutes(article) {
+  return article.minutes || Math.max(1, Math.ceil(SEO.words(article) / 160));
+}
+
+// The articles the writer named, then the same topic, then the rest; three,
+// never the article itself.
+function relatedTo(article, all) {
+  const others = all.filter((a) => a.id !== article.id);
+  const picked = [];
+  const add = (a) => {
+    if (a && !picked.includes(a) && picked.length < 3) picked.push(a);
+  };
+  (article.related || []).forEach((id) => add(others.find((a) => a.id === id)));
+  SEO.internalLinks(article).forEach((id) => add(others.find((a) => a.id === id && a.listed !== false)));
+  others.filter((a) => a.listed !== false && a.topic === article.topic).forEach(add);
+  others.filter((a) => a.listed !== false).forEach(add);
+  return picked;
+}
+
+// JSON inside <script type="application/ld+json">: "<" escaped so the words
+// can never close the script tag.
+const ldJSON = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+function structuredData(article, page) {
+  const url = page.canonical;
+  const author =
+    config.author.type === "Person"
+      ? { "@type": "Person", name: config.author.name, url: config.author.url || undefined, jobTitle: config.author.jobTitle || undefined }
+      : { "@type": "Organization", name: config.author.name, url: config.author.url || undefined };
+  const publisher = {
+    "@type": "Organization",
+    "@id": SITE + "/#publisher",
+    name: config.publisher.name,
+    url: config.publisher.url,
+    logo: { "@type": "ImageObject", url: SITE + "/assets/nami-icon.png" },
+  };
+  const graph = [
+    {
+      "@type": "Article",
+      "@id": url + "#article",
+      headline: article.title,
+      description: page.description,
+      image: [page.image],
+      datePublished: page.published,
+      dateModified: page.modified,
+      author,
+      publisher,
+      mainEntityOfPage: { "@type": "WebPage", "@id": url, lastReviewed: page.checked || undefined },
+      inLanguage: "en-GB",
+      articleSection: page.topic_label,
+      wordCount: page.words,
+      isAccessibleForFree: true,
+      citation: (article.sources || []).filter((s) => s && s.url).map((s) => ({ "@type": "CreativeWork", name: s.name, url: s.url })),
+      about: page.faq.length ? page.faq.map((f) => f.question) : undefined,
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Nami Articles", item: SITE + "/" },
+        { "@type": "ListItem", position: 2, name: page.topic_label, item: SITE + "/#" + article.topic },
+        { "@type": "ListItem", position: 3, name: article.title, item: url },
+      ],
+    },
+  ];
+  if (page.faq.length) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": url + "#faq",
+      mainEntity: page.faq.map((f) => ({
+        "@type": "Question",
+        name: f.question,
+        acceptedAnswer: { "@type": "Answer", text: f.answer },
+      })),
+    });
+  }
+  return ldJSON({ "@context": "https://schema.org", "@graph": graph });
+}
+
+function page(article, all, knownIds) {
+  const canonical = SITE + "/reads/" + article.id + "/";
+  const checked = article.checked ? String(article.checked).slice(0, 10) : null;
+  const p = {
+    article_id: article.id,
+    title: article.title,
+    dek: article.dek || "",
+    description: SEO.description(article),
+    canonical,
+    topic: article.topic,
+    topic_label: TOPICS[article.topic] || article.topic,
+    listed: article.listed !== false,
+    order: article.sort_order ?? 1000,
+    minutes: minutes(article),
+    words: SEO.words(article),
+    image: artURL(article, false),
+    thumb: artURL(article, true),
+    published: latest(article.published_at || article.created_at),
+    modified: latest(article.updated_at, article.published_at, checked),
+    updated_at: article.updated_at,
+    checked,
+    checked_long: longDate(checked),
+    author_name: config.author.byline || config.author.name,
+    sources: (article.sources || []).filter((s) => s && s.name).map((s) => ({ name: s.name, url: /^https:\/\//.test(s.url || "") ? s.url : "" })),
+    faq: SEO.faq(article),
+    related: relatedTo(article, all).map((r) => ({
+      article_id: r.id,
+      title: r.title,
+      dek: r.dek || "",
+      thumb: artURL(r, false),
+      topic_label: TOPICS[r.topic] || r.topic,
+      minutes: minutes(r),
+      listed: r.listed !== false,
+    })),
+    body_html: body(article, knownIds),
+  };
+  p.jsonld = structuredData(article, p);
+  return p;
+}
+
+// ---------- writing ----------
+
+async function main() {
+  const all = (await published()).filter((a) => {
+    const ok = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.id || "") && !RESERVED.has(a.id) && a.title;
+    if (!ok) console.warn("Skipped an article with an unusable address: " + JSON.stringify(a.id));
+    return ok;
+  });
+  const knownIds = new Set(all.map((a) => a.id));
+  fs.mkdirSync(OUT, { recursive: true });
+
+  const wanted = new Set();
+  let changed = 0;
+  for (const article of all) {
+    const file = path.join(OUT, article.id + ".html");
+    wanted.add(path.basename(file));
+    // JSON is valid YAML, so it goes in the front matter as it is. The
+    // words are in front matter (not the page body) so Jekyll never reads
+    // a "{{" in an article as a template.
+    const text = "---\n" + JSON.stringify(page(article, all, knownIds), null, 1) + "\n---\n";
+    const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+    if (before !== text) {
+      fs.writeFileSync(file, text);
+      changed++;
+    }
+  }
+  // An article that was unpublished or deleted loses its page.
+  for (const name of fs.readdirSync(OUT)) {
+    if (name.endsWith(".html") && !wanted.has(name)) {
+      fs.unlinkSync(path.join(OUT, name));
+      changed++;
+    }
+  }
+  console.log(`${all.length} published articles, ${changed} page${changed === 1 ? "" : "s"} changed.`);
+}
+
+main().catch((error) => {
+  console.error(error.message || error);
+  process.exit(1);
+});

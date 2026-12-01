@@ -1,0 +1,32 @@
+{%- comment -%}
+  A "Download Nami" prompt. kind: card (end of an article or the list),
+  inline (a slim banner mid-article), sticky (the bar along the bottom).
+  topic picks the card's line. Words are in _data/cta.json. Hidden inside
+  the app (app-only-hide). assets/reads.js draws the same markup.
+{%- endcomment -%}
+{%- assign cta = site.data.cta -%}
+{%- if include.kind == "inline" -%}
+<aside class="get-nami-inline app-only-hide" aria-label="Get the Nami app">
+  <img src="{{ '/assets/nami-icon.png' | relative_url }}" alt="" width="36" height="36" />
+  <p>{{ cta.inline | escape }}</p>
+  <a class="get-nami-btn small" href="{{ cta.store }}" data-cta="inline">{{ cta.short_button | escape }}</a>
+</aside>
+{%- elsif include.kind == "sticky" -%}
+<div class="get-nami-sticky app-only-hide" id="getNamiSticky" hidden>
+  <img src="{{ '/assets/nami-icon.png' | relative_url }}" alt="" width="32" height="32" />
+  <p>{{ cta.sticky | escape }}</p>
+  <a class="get-nami-btn small" href="{{ cta.store }}" data-cta="sticky">{{ cta.short_button | escape }}</a>
+  <button type="button" class="get-nami-close" aria-label="Close">&times;</button>
+</div>
+{%- else -%}
+{%- assign line = cta.topics[include.topic] | default: cta.home -%}
+<aside class="get-nami app-only-hide" aria-label="Get the Nami app">
+  <img src="{{ '/assets/nami-icon.png' | relative_url }}" alt="" width="64" height="64" />
+  <div>
+    <h2>{{ cta.heading | escape }}</h2>
+    <p>{{ line | escape }}</p>
+    <a class="get-nami-btn" href="{{ cta.store }}" data-cta="card">{{ cta.button | escape }}</a>
+    <p class="get-nami-fine">{{ cta.fine | escape }}</p>
+  </div>
+</aside>
+{%- endif -%}
