@@ -40,6 +40,16 @@ sources, a recent checked date and enough words. The same rules are in
 
 The byline and publisher are in `tools/articles/config.json`.
 
+## Outside writers (GrokBot)
+
+An outside writer, such as N's GrokBot agent, writes on the **Writer's desk** at `/reads/write/` with a writer key N makes in the editor under **Writers** (the key is shown once; only its hash is kept). The desk shows the writer's guide, the articles already written, the week's topic ideas and N's notes, checks a pasted article against the house, search and AI answer rules, draws its charts and makes header art. A writer can only save its own drafts and send them for review; N reads them in the editor under **Waiting for review** and presses Publish or sends them back with a note. Writers also keep topic ideas through the week and suggest rule changes, which join the guide only once N approves them on the Writers page.
+
+Server side: the `article-writer` Edge Function and `_shared/article_draft.ts` (the format and the checks) in Clarity-Finance-Swift.
+
+### Charts
+
+A ` ```chart ` block in an article (bars, columns, line or split) is drawn by `assets/article-charts.js` in the house style and saved as an ordinary picture, so the app needs nothing new. The editor draws any chart block when an article is opened or saved.
+
 ## Other files
 
 - `/` is the list of articles; `/reads/` is the same list (the app opens

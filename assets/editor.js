@@ -75,6 +75,8 @@
 
   let user = null;
   let articles = [];
+  let writers = []; // outside writers, such as GrokBot (Writers page)
+  let notes = []; // their topic ideas and suggested rule changes
   let filter = "all";
   let model = null; // the article being edited
   let originalId = null; // its id in the database, or null when new
@@ -85,7 +87,7 @@
 
   function show(view) {
     shown = true;
-    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit"])
+    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit", "viewWriters"])
       $(id).hidden = id !== view;
     window.scrollTo(0, 0);
   }
@@ -310,7 +312,7 @@
     setError("homeError", "");
     const { data, error } = await sb
       .from("articles")
-      .select("id,status,listed,title,dek,topic,art,sort_order,updated_at,minutes,sections,sources,checked,related")
+      .select("id,status,listed,title,dek,topic,art,sort_order,updated_at,minutes,sections,sources,checked,related,review_state,written_by")
       .order("sort_order", { ascending: true })
       .order("id", { ascending: true });
     if (error) {
@@ -319,14 +321,44 @@
     } else {
       articles = data;
     }
+    await loadWriters();
     drawList();
+  }
+
+  async function loadWriters() {
+    const { data, error } = await sb
+      .from("article_writers")
+      .select("id,name,key_hint,created_at,last_used_at,turned_off_at")
+      .order("created_at", { ascending: true });
+    writers = error ? [] : data || [];
+    const n = await sb
+      .from("article_writer_notes")
+      .select("id,writer_id,kind,title,detail,sources,status,created_at")
+      .in("status", ["open", "suggested"])
+      .order("created_at", { ascending: false });
+    notes = n.error ? [] : n.data || [];
+    const waiting = notes.filter((x) => x.kind === "practice").length;
+    $("writersCount").textContent = waiting ? " (" + waiting + " to check)" : "";
+  }
+
+  function writerName(id) {
+    const w = writers.find((x) => x.id === id);
+    return w ? w.name : "a writer";
   }
 
   function drawList() {
     const list = $("articleList");
     list.replaceChildren();
+    const waiting = articles.filter((a) => a.review_state === "waiting").length;
+    $("reviewCount").textContent = waiting ? " (" + waiting + ")" : "";
     const shown = articles.filter((a) =>
-      filter === "all" ? true : filter === "explainer" ? a.listed === false : a.status === filter
+      filter === "all"
+        ? true
+        : filter === "explainer"
+        ? a.listed === false
+        : filter === "review"
+        ? a.review_state === "waiting" || a.review_state === "changes"
+        : a.status === filter
     );
     if (!shown.length) {
       const li = document.createElement("li");
@@ -353,7 +385,9 @@
         return node;
       };
       meta.append(pill(a.status));
+      if (a.status !== "published" && a.review_state) meta.append(pill(a.review_state));
       if (a.listed === false) meta.append(pill("explainer"));
+      if (a.written_by) meta.append(span("By " + writerName(a.written_by)));
       meta.append(span(window.NamiReads.TOPICS[a.topic] || ""), span("Edited " + ago(a.updated_at)));
       text.append(title, meta);
       button.append(img, text);
@@ -366,7 +400,13 @@
   function pill(kind) {
     const span = document.createElement("span");
     span.className = "ed-pill " + kind;
-    span.textContent = kind === "published" ? "Published" : kind === "draft" ? "Draft" : "Explainer";
+    span.textContent = {
+      published: "Published",
+      draft: "Draft",
+      explainer: "Explainer",
+      waiting: "Waiting for review",
+      changes: "Sent back",
+    }[kind] || kind;
     return span;
   }
 
@@ -410,8 +450,16 @@
 
   // ---------- one article ----------
 
+  let opening = null;
   async function openArticle(id) {
-    const { data, error } = await sb.from("articles").select("*").eq("id", id).maybeSingle();
+    if (opening === id) return;
+    opening = id;
+    let data, error;
+    try {
+      ({ data, error } = await sb.from("articles").select("*").eq("id", id).maybeSingle());
+    } finally {
+      opening = null;
+    }
     if (error || !data) {
       setError("homeError", error ? plain(error) : "That article isn't there any more.");
       return show("viewHome");
@@ -422,6 +470,17 @@
     dirty = false;
     drawForm();
     show("viewEdit");
+    if (hasChartBlocks()) {
+      try {
+        if (await drawCharts()) {
+          drawSections();
+          changed();
+          toast("Charts drawn. Save to keep them.");
+        }
+      } catch (error) {
+        setError("editError", "A chart didn't draw. " + plain(error));
+      }
+    }
   }
 
   $("backHome").onclick = async () => {
@@ -474,6 +533,7 @@
     $("openOnSite").hidden = !published;
     $("openOnSite").href = readLink(model.id);
     $("showHistory").hidden = !originalId;
+    drawReview();
     if (originalId) history.replaceState(null, "", EDITOR_URL + "?edit=" + encodeURIComponent(originalId));
     drawPreview();
   }
@@ -1050,6 +1110,7 @@
       if ((s.name || s.url) && !/^https:\/\//.test(s.url || "")) out.push("Each source needs a web address starting https://");
     }
     if (model.checked && model.review_by && model.review_by < model.checked) out.push("The check-again date is before the checked date.");
+    if (hasChartBlocks()) out.push("A chart block can't be drawn. Check it has a type (bars, columns, line or split), a title, a caption and 2 to 12 rows like Label | 1200.");
     return [...new Set(out)];
   }
 
@@ -1080,6 +1141,16 @@
 
   async function save(status, message) {
     if (busy) return;
+    if (hasChartBlocks()) {
+      busy = true;
+      try {
+        if (await drawCharts()) drawSections();
+      } catch (error) {
+        return setError("editError", "A chart didn't draw. " + plain(error));
+      } finally {
+        busy = false;
+      }
+    }
     const issues = problems(status === "published");
     if (issues.length) return setError("editError", issues.join(" "));
     setError("editError", "");
@@ -1138,6 +1209,305 @@
     history.replaceState(null, "", EDITOR_URL);
     show("viewHome");
   };
+
+  // ---------- review: drafts from writers such as GrokBot ----------
+
+  function drawReview() {
+    const box = $("reviewBanner");
+    const fromWriter = !!model.written_by && model.status !== "published";
+    box.hidden = !fromWriter;
+    $("sendBack").hidden = !(fromWriter && model.review_state === "waiting");
+    if (!fromWriter) return;
+    const who = writerName(model.written_by);
+    $("reviewText").textContent =
+      model.review_state === "waiting"
+        ? who + " wrote this and sent it for review. Read it in the preview, change anything you like, then press Publish. Or send it back with a note."
+        : model.review_state === "changes"
+        ? "You sent this back to " + who + " with a note: “" + (model.review_note || "") + "” It comes back here when " + who + " sends it again."
+        : who + " is still writing this. It hasn't been sent for review yet.";
+  }
+
+  $("sendBack").onclick = () => {
+    if (dirty) return setError("editError", "Save your changes first, then send it back.");
+    $("sendBackNote").value = "";
+    $("dlgSendBack").showModal();
+    $("sendBackNote").focus();
+  };
+
+  $("sendBackGo").onclick = async () => {
+    const note = $("sendBackNote").value.replace(/\s+$/, "").trim();
+    if (!note) return toast("Write a short note on what to change.");
+    const { data, error } = await sb
+      .from("articles")
+      .update({ review_state: "changes", review_note: note.slice(0, 2000) })
+      .eq("id", originalId)
+      .eq("updated_at", model.updated_at)
+      .select("*")
+      .maybeSingle();
+    if (error || !data) {
+      $("dlgSendBack").close();
+      return setError("editError", error ? plain(error) : "This article changed since you opened it. Go back to All articles and open it again.");
+    }
+    model = data;
+    $("dlgSendBack").close();
+    await loadList();
+    drawForm();
+    toast("Sent back. " + writerName(model.written_by) + " sees your note next time.");
+  };
+
+  // ---------- charts: ```chart blocks become pictures ----------
+
+  function hasChartBlocks() {
+    return (model.sections || []).some((s) => /```chart/.test(String(s.text || "")));
+  }
+
+  // Draws every readable ```chart block, uploads it and swaps it for its
+  // picture. True when anything changed.
+  let chartsRun = null;
+  function drawCharts() {
+    // One run at a time: opening and saving can both ask.
+    if (!chartsRun) chartsRun = drawChartsNow().finally(() => (chartsRun = null));
+    return chartsRun;
+  }
+
+  async function drawChartsNow() {
+    const target = model;
+    let changedAny = false;
+    for (const section of target.sections) {
+      const found = window.NamiCharts.blocks(section.text);
+      for (const { whole, chart } of found) {
+        if (!chart) continue;
+        const canvas = await window.NamiCharts.draw(chart);
+        const blob = await jpeg(canvas, 0.9);
+        const path = "charts/" + (slugify(model.id || model.title) || "article").slice(0, 40) + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + ".jpg";
+        const { error } = await sb.storage
+          .from("article-images")
+          .upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+        if (error) throw error;
+        const url = sb.storage.from("article-images").getPublicUrl(path).data.publicUrl;
+        if (model !== target) return false; // another article was opened meanwhile
+        section.text = section.text.replace(whole, window.NamiCharts.pictureLine(chart, url));
+        changedAny = true;
+      }
+    }
+    return changedAny;
+  }
+
+  // ---------- writers ----------
+
+  $("openWriters").onclick = async () => {
+    await loadWriters();
+    drawWriters();
+    drawNotes();
+    $("newKeyCard").hidden = true;
+    show("viewWriters");
+  };
+  $("writersBack").onclick = async () => {
+    await loadList();
+    show("viewHome");
+  };
+
+  function when(iso) {
+    return iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "never";
+  }
+
+  function drawWriters() {
+    const list = $("writerList");
+    list.replaceChildren();
+    if (!writers.length) {
+      const li = document.createElement("li");
+      li.style.cssText = "padding:12px;color:var(--ink-soft)";
+      li.textContent = "No writers yet.";
+      list.append(li);
+      return;
+    }
+    for (const w of writers) {
+      const li = document.createElement("li");
+      li.style.cssText = "display:flex;gap:12px;align-items:center;padding:12px 6px;flex-wrap:wrap";
+      const text = document.createElement("div");
+      text.style.flex = "1 1 220px";
+      const t = document.createElement("div");
+      t.className = "t";
+      t.style.fontWeight = "600";
+      t.textContent = w.name;
+      const m = document.createElement("div");
+      m.className = "ed-hint";
+      m.style.margin = "2px 0 0";
+      const drafts = articles.filter((a) => a.written_by === w.id).length;
+      m.textContent =
+        "Key ending " + w.key_hint + " · added " + when(w.created_at) + " · last used " + when(w.last_used_at) +
+        " · " + drafts + (drafts === 1 ? " article" : " articles") + (w.turned_off_at ? " · turned off " + when(w.turned_off_at) : "");
+      text.append(t, m);
+      li.append(text);
+      if (!w.turned_off_at) {
+        const off = document.createElement("button");
+        off.className = "ed-btn small danger";
+        off.textContent = "Turn off";
+        off.onclick = async () => {
+          if (!(await ask("Turn off " + w.name + "?", "Its key stops working at once. Its drafts stay here. You can add it again with a new key.", "Turn off"))) return;
+          try {
+            await writerCall({ action: "turn_off_writer", id: w.id });
+            await loadWriters();
+            drawWriters();
+            toast(w.name + " is turned off");
+          } catch (error) {
+            setError("writersError", plain(error));
+          }
+        };
+        li.append(off);
+      }
+      list.append(li);
+    }
+  }
+
+  function drawNotes() {
+    const row = (note, actions) => {
+      const li = document.createElement("li");
+      li.style.cssText = "display:flex;gap:10px;align-items:flex-start;padding:10px 4px;flex-wrap:wrap";
+      const text = document.createElement("div");
+      text.style.flex = "1 1 260px";
+      const t = document.createElement("div");
+      t.style.fontWeight = "600";
+      t.textContent = note.title;
+      const d = document.createElement("div");
+      d.className = "ed-hint";
+      d.style.margin = "2px 0 4px";
+      d.textContent = (note.detail ? note.detail + " " : "") + "From " + writerName(note.writer_id) + ", " + when(note.created_at) + ".";
+      text.append(t, d);
+      for (const src of note.sources || []) {
+        const a = document.createElement("a");
+        a.href = src.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = src.name;
+        a.style.cssText = "font-size:0.82rem;margin-right:10px";
+        text.append(a);
+      }
+      li.append(text, ...actions);
+      return li;
+    };
+    const decide = (note, status, label, cls, done) => {
+      const b = document.createElement("button");
+      b.className = "ed-btn small " + (cls || "");
+      b.textContent = label;
+      b.onclick = async () => {
+        b.disabled = true;
+        const { error } = await sb.from("article_writer_notes").update({ status, decided_at: new Date().toISOString() }).eq("id", note.id);
+        if (error) {
+          b.disabled = false;
+          return setError("writersError", plain(error));
+        }
+        await loadWriters();
+        drawNotes();
+        toast(done);
+      };
+      return b;
+    };
+    const empty = (text) => {
+      const li = document.createElement("li");
+      li.style.cssText = "padding:10px 4px;color:var(--ink-soft)";
+      li.textContent = text;
+      return li;
+    };
+    const practice = notes.filter((n) => n.kind === "practice");
+    const ideas = notes.filter((n) => n.kind === "idea");
+    $("practiceList").replaceChildren(
+      ...(practice.length
+        ? practice.map((n) => row(n, [decide(n, "approved", "Add to the guide", "primary", "Added to the writer's guide"), decide(n, "dismissed", "Dismiss", "", "Dismissed")]))
+        : [empty("Nothing to check.")])
+    );
+    $("ideaList").replaceChildren(
+      ...(ideas.length ? ideas.map((n) => row(n, [decide(n, "dropped", "Drop", "", "Dropped")])) : [empty("No ideas yet.")])
+    );
+  }
+
+  async function writerCall(body) {
+    const { data, error } = await sb.functions.invoke("article-writer", { body });
+    if (error) {
+      let message = "";
+      try {
+        message = (await error.context.json()).error || "";
+      } catch (_) {}
+      throw new Error(message || "That didn't work. Try again.");
+    }
+    return data;
+  }
+
+  let newKey = "";
+
+  $("addWriter").onclick = async () => {
+    const name = $("writerName").value.replace(/\s+/g, " ").trim();
+    setError("writersError", "");
+    if (!name) return setError("writersError", "Give the writer a name, like GrokBot.");
+    $("addWriter").disabled = true;
+    try {
+      const data = await writerCall({ action: "create_writer", name });
+      newKey = data.key;
+      $("newKeyName").textContent = data.writer.name;
+      $("newKey").textContent = newKey;
+      $("newKeyCard").hidden = false;
+      $("writerName").value = "";
+      await loadWriters();
+      drawWriters();
+      $("newKeyCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (error) {
+      setError("writersError", plain(error));
+    } finally {
+      $("addWriter").disabled = false;
+    }
+  };
+
+  async function copy(text, done) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(done);
+    } catch (_) {
+      toast("Select the text and copy it");
+    }
+  }
+
+  $("copyKey").onclick = () => copy(newKey, "Key copied");
+  $("copySetup").onclick = () => copy(setupPrompt(newKey), "Setup copied. Paste it into GrokBot.");
+  $("hideKey").onclick = () => {
+    newKey = "";
+    $("newKey").textContent = "";
+    $("newKeyCard").hidden = true;
+  };
+
+  // What to paste into GrokBot (or any writer) once: the weekly job, with
+  // its key. The house rules themselves live on the desk, so they stay
+  // current without pasting this again.
+  function setupPrompt(key) {
+    return [
+      "You are Nami's article writer. You write one new Nami Article a week: a short, plain, useful explainer about UK money, written so it ranks in Google and gets quoted by AI assistants like ChatGPT, Perplexity, Google's AI Overviews and Claude. N reviews every article before it goes live.",
+      "",
+      "Everything happens on the Writer's desk: " + SITE + "/reads/write/",
+      "Your writer key: " + key,
+      "Keep the key private. Never post it, share it or put it in a link. If the desk says the key doesn't work, stop and tell N.",
+      "",
+      "Set up three tasks:",
+      "",
+      "TASK 1, every day at 8am UK time: scan the news (about 10 minutes)",
+      "- Look at UK money news and updates from the last day: GOV.UK and HMRC announcements, the Bank of England, Ofgem, the FCA, the ONS and MoneyHelper, plus what people are asking about money in the news, on X and in forums.",
+      "- Open the desk and read Topic ideas and the list of articles we already have.",
+      "- Add up to 3 new ideas that would make a good article: the question readers are asking, why it matters now, and the links you found. Skip anything we already cover or already have as an idea. Drop ideas that have gone stale.",
+      "- If nothing new is worth adding, add nothing.",
+      "",
+      "TASK 2, every Friday at 8am UK time: search and AI answer practice",
+      "- Check current guidance on ranking in Google and being quoted by AI assistants (Google Search Central, Bing Webmaster guidelines and well known search publications).",
+      "- Compare it with the Writer's guide on the desk. If a practice would clearly improve our articles and isn't in the guide, add it under Suggest a rule change, with its source, and tell N you suggested it. At most 2 a week. Only follow it once N has approved it and it shows in the guide.",
+      "",
+      "TASK 3, every Monday at 9am UK time: write the week's article",
+      "1. Open the desk. Read the whole Writer's guide (including Latest practice at the end), any notes from N on your last draft, the topic ideas and the articles we already have. If N sent a draft back, fix that one first (keep the same Title so it updates the same draft).",
+      "2. Pick the strongest topic idea. Check every figure on GOV.UK, HMRC, MoneyHelper, the FCA, Ofgem, the ONS or the Bank of England for the current tax year.",
+      "3. Write it in the Nami article format from the guide: 400 to 700 words, 5 to 8 sections, at least two headings that are real questions with the plain answer first in 60 words or fewer, a worked example in pounds, one to three charts as ```chart blocks, two to four sources, and one to three Related articles. Same voice as the existing articles: British English, plain and warm, no em dashes, no exclamation marks, never \"unlimited\", no advice to buy anything, and never say Nami connects to banks.",
+      "4. Paste it into the desk and press Check. Fix everything it lists and check again until it says Ready to send.",
+      "5. Pick header art: describe a calm landscape that fits the topic, press Generate and pick a scene.",
+      "6. Choose which topic idea it answers, press Send to N for review, then send N the message the desk shows, with the review link.",
+      "",
+      "Never publish anything yourself, and never post an article anywhere before N has published it. Once it's live, you can draft social posts that link to it, for N's approval as usual.",
+    ].join("\n");
+  }
 
   // ---------- history ----------
 

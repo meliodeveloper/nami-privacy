@@ -1,0 +1,187 @@
+---
+layout: null
+permalink: /reads/write/
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Writer's desk, Nami Articles</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Inter:wght@400;600;700&amp;display=swap" />
+  {% include site-style.html %}
+  {% include reads-style.html %}
+  {% include editor-style.html %}
+  <style>
+    .wd-steps { counter-reset: step; }
+    .wd-step > h2::before { counter-increment: step; content: counter(step) ". "; color: var(--ink-soft); }
+    .wd-guide { max-height: 60vh; overflow: auto; border: 1px solid var(--hairline); border-radius: 12px; padding: 4px 16px; background: var(--paper); font-size: 0.92rem; }
+    .wd-guide h1 { font-size: 1.3rem; margin: 12px 0 6px; font-family: var(--serif); }
+    .wd-guide h2 { font-size: 1.05rem; margin: 14px 0 4px; }
+    .wd-guide pre { white-space: pre-wrap; background: var(--chip); padding: 10px; border-radius: 8px; font-size: 0.8rem; }
+    .wd-guide li { margin: 2px 0; }
+    .wd-text { min-height: 420px; font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; }
+    .wd-issues { list-style: none; padding: 0; margin: 0; }
+    .wd-issues li { padding: 7px 0 7px 28px; position: relative; border-top: 1px solid var(--hairline); font-size: 0.92rem; }
+    .wd-issues li::before { position: absolute; left: 4px; top: 7px; font-weight: 700; }
+    .wd-issues li.fix::before { content: "\2715"; color: #B3261E; }
+    .wd-issues li.tip::before { content: "\2022"; color: var(--ink-soft); }
+    .wd-issues li.ok::before { content: "\2713"; color: #2E7D4F; }
+    .wd-articles { font-size: 0.88rem; columns: 2 260px; column-gap: 24px; }
+    .wd-articles div { break-inside: avoid; margin-bottom: 10px; }
+    .wd-articles small { color: var(--ink-soft); display: block; }
+    .wd-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+    .wd-tags span { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 0.82rem; }
+    .wd-note { background: #FEF3D6; color: #5C3D00; border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 0.9rem; }
+    @media (prefers-color-scheme: dark) { .wd-note { background: #3A2C0B; color: #F3D27A; } }
+    .wd-ideas { list-style: none; padding: 0; margin: 0; }
+    .wd-ideas li { border-top: 1px solid var(--hairline); padding: 9px 0; display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; }
+    .wd-ideas li:first-child { border-top: 0; }
+    .wd-ideas li > div { flex: 1; }
+    .wd-ideas small { display: block; color: var(--ink-soft); margin-top: 2px; }
+    .wd-ideas a { font-size: 0.82rem; margin-right: 8px; }
+    .wd-art-pick { max-width: 320px; border-radius: 12px; overflow: hidden; margin-top: 10px; }
+    .wd-art-pick img { width: 100%; display: block; }
+  </style>
+</head>
+<body>
+
+<header class="ed-bar">
+  <div class="ed-bar-inner">
+    <a class="brand" href="{{ '/reads/write/' | relative_url }}"><img src="{{ '/assets/nami-icon.png' | relative_url }}" alt="" />Writer's desk</a>
+    <span class="ed-spacer"></span>
+    <span class="ed-who" id="who"></span>
+    <button class="ed-btn small" id="signOut" hidden>Sign out</button>
+  </div>
+</header>
+
+<!-- Writer key -->
+<div class="ed-narrow" id="viewKey">
+  <div class="ed-card">
+    <h2>Write a Nami article</h2>
+    <p class="ed-hint">Enter the writer key N gave you. A writer key can write drafts and send them to N for review. It can't publish or change anything already on the site.</p>
+    <div id="keyError" class="ed-error" hidden></div>
+    <form id="keyForm">
+      <label class="ed-field"><span>Writer key</span><input class="ed-input" id="writerKey" autocomplete="off" spellcheck="false" placeholder="nwk_..." required /></label>
+      <button class="ed-btn primary" type="submit" id="keyButton">Open the desk</button>
+    </form>
+    <p class="ed-help" style="margin-top:14px">No key? N makes one in the <a href="{{ '/reads/editor/' | relative_url }}">article editor</a>, under Writers.</p>
+  </div>
+</div>
+
+<!-- The desk -->
+<div class="ed-page" id="viewDesk" hidden>
+  <div class="ed-head" style="margin-bottom:16px">
+    <h1 style="font-family:var(--serif);font-size:2rem;flex:0 1 auto">This week's article</h1>
+    <span class="ed-spacer"></span>
+    <button class="ed-btn small ed-preview-toggle" id="togglePreview">Preview</button>
+  </div>
+  <div class="ed-split" id="split">
+    <div class="ed-form wd-steps">
+      <div class="ed-card wd-step" id="stepRead">
+        <h2>Read the brief</h2>
+        <p class="ed-hint">The house rules, what we've already written, and what's coming up in UK money. Never repeat a topic.</p>
+        <div id="notes"></div>
+        <details class="ed-more" id="guideBox">
+          <summary>Writer's guide</summary>
+          <div class="wd-guide" id="guide"></div>
+        </details>
+        <details class="ed-more" style="margin-top:10px">
+          <summary>Timely ideas for <span id="monthName"></span></summary>
+          <div id="calendar"></div>
+        </details>
+        <details class="ed-more" style="margin-top:10px">
+          <summary>Articles we already have (<span id="articleCount">0</span>)</summary>
+          <div class="wd-articles" id="articles"></div>
+        </details>
+      </div>
+
+      <div class="ed-card wd-step" id="stepIdeas">
+        <h2>Topic ideas</h2>
+        <p class="ed-hint">Through the week, add questions UK readers are asking from the news and official updates. The Monday article picks the strongest.</p>
+        <ul class="wd-ideas" id="ideas"></ul>
+        <details class="ed-more" id="addIdeaBox" style="margin-top:10px">
+          <summary>Add an idea</summary>
+          <div id="ideaError" class="ed-error" hidden></div>
+          <label class="ed-field"><span>The question readers are asking</span><input class="ed-input" id="ideaTitle" maxlength="200" placeholder="Will the energy price cap go up in January?" /></label>
+          <label class="ed-field"><span>Why it matters now</span><textarea class="ed-textarea" id="ideaDetail" maxlength="1500" style="min-height:70px" placeholder="Ofgem announces the January cap on 21 November..."></textarea></label>
+          <label class="ed-field"><span>Links you found (one per line)</span><textarea class="ed-textarea" id="ideaSources" style="min-height:60px" placeholder="https://www.ofgem.gov.uk/..."></textarea></label>
+          <button class="ed-btn primary" id="addIdea">Add idea</button>
+        </details>
+        <details class="ed-more" id="practiceBox" style="margin-top:10px">
+          <summary>Suggest a rule change</summary>
+          <p class="ed-hint">A search or AI answer practice the guide should follow. N approves or dismisses it; approved ones join the guide.</p>
+          <ul class="wd-ideas" id="practice"></ul>
+          <div id="practiceError" class="ed-error" hidden></div>
+          <label class="ed-field"><span>The rule</span><input class="ed-input" id="practiceTitle" maxlength="200" placeholder="Open with a two sentence summary that answers the title" /></label>
+          <label class="ed-field"><span>Why, and what changed</span><textarea class="ed-textarea" id="practiceDetail" maxlength="1500" style="min-height:70px"></textarea></label>
+          <label class="ed-field"><span>Sources (one per line)</span><textarea class="ed-textarea" id="practiceSources" style="min-height:60px" placeholder="https://developers.google.com/search/..."></textarea></label>
+          <button class="ed-btn" id="addPractice">Suggest to N</button>
+          <div id="practiceOk" class="ed-ok" hidden></div>
+        </details>
+      </div>
+
+      <div class="ed-card wd-step" id="stepWrite">
+        <h2>Paste the article</h2>
+        <p class="ed-hint">The whole article in the format from the guide: Title, Subtitle, Topic and Related at the top, then "## " sections, ```chart blocks, and "## Sources" last.</p>
+        <label class="ed-field"><span>Article text</span><textarea class="ed-textarea wd-text" id="articleText" spellcheck="true" placeholder="Title: ...&#10;Subtitle: ...&#10;Topic: saving&#10;Related: emergency-pot&#10;&#10;## A question people ask?&#10;The plain answer first..."></textarea></label>
+        <div class="ed-head">
+          <button class="ed-btn primary" id="checkButton">Check</button>
+          <button class="ed-btn" id="templateButton">Start from the template</button>
+          <span class="ed-hint" id="draftSaved" style="margin:0"></span>
+        </div>
+      </div>
+
+      <div class="ed-card wd-step" id="stepArt">
+        <h2>Pick header art</h2>
+        <p class="ed-hint">Describe a calm landscape that fits the topic in a few words, then pick one of the three scenes. They're drawn in the same style as every Nami article.</p>
+        <div class="ed-make">
+          <label class="ed-field"><span>Describe the scene</span>
+            <input class="ed-input" id="artPrompt" maxlength="300" placeholder="For example: frosty dawn over quiet hills, a new year" />
+          </label>
+          <button class="ed-btn" type="button" id="artGenerate">Generate</button>
+        </div>
+        <div id="artError" class="ed-error" hidden></div>
+        <div class="ed-scenes ed-made" id="artOptions" hidden></div>
+        <div class="wd-art-pick" id="artPicked" hidden><img id="artPickedImg" alt="The header art you picked" /></div>
+        <p class="ed-hint" id="artState">No art picked yet.</p>
+      </div>
+
+      <div class="ed-card wd-step" id="stepSend">
+        <h2>Fix and send</h2>
+        <p class="ed-seo-score" id="checkScore">Press Check to see what needs fixing.</p>
+        <ul class="wd-issues" id="issues"></ul>
+        <label class="ed-field" style="margin-top:14px"><span>Which topic idea does it answer?</span>
+          <select class="ed-select" id="ideaPick"><option value="">None of them</option></select>
+          <small>That idea is marked as used when you send.</small></label>
+        <div id="sendError" class="ed-error" hidden></div>
+        <div id="sendOk" class="ed-ok" hidden></div>
+        <div class="ed-head" style="margin-top:14px">
+          <button class="ed-btn go" id="sendButton" disabled>Send to N for review</button>
+          <button class="ed-btn" id="saveButton">Save without sending</button>
+          <button class="ed-btn small" id="copyMessage" hidden>Copy the message for N</button>
+        </div>
+      </div>
+    </div>
+    <div class="ed-preview">
+      <div class="ed-preview-label">Preview, as on the site</div>
+      <div id="preview"><p class="ed-hint" style="padding:16px">Paste the article and press Check to see it here.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="ed-toast" id="toast" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"></script>
+<script>window.NAMI_CTA = {{ site.data.cta | jsonify }};</script>
+<script src="{{ '/assets/nami-config.js' | relative_url }}"></script>
+<script src="{{ '/assets/reads.js' | relative_url }}"></script>
+<script src="{{ '/assets/scene-art.js' | relative_url }}"></script>
+<script src="{{ '/assets/article-charts.js' | relative_url }}"></script>
+<script src="{{ '/assets/writer.js' | relative_url }}"></script>
+</body>
+</html>
