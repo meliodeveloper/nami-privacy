@@ -1100,7 +1100,7 @@
     const out = [];
     if (!String(model.title || "").trim()) out.push("Give it a title.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(model.id || "")) out.push("The address needs lower case words and hyphens only, e.g. personal-allowance.");
-    if (["art", "editor", "img", "index"].includes(model.id)) out.push("That address is used by the site itself. Pick another, e.g. " + model.id + "-guide.");
+    if (["art", "editor", "img", "index", "write"].includes(model.id)) out.push("That address is used by the site itself. Pick another, e.g. " + model.id + "-guide.");
     if (publishing) {
       if (!model.sections.some((s) => String(s.text || "").trim())) out.push("Write at least one section before publishing.");
       if (model.sections.some((s) => String(s.text || "").includes("Describe the picture")))

@@ -7,6 +7,7 @@ permalink: /robots.txt
 User-agent: *
 Allow: /
 Disallow: /reads/editor/
+Disallow: /reads/write/
 Disallow: /review/
 
 # AI assistants and answer engines are welcome to read and cite the articles.
@@ -23,6 +24,7 @@ User-agent: Applebot-Extended
 User-agent: Bingbot
 Allow: /
 Disallow: /reads/editor/
+Disallow: /reads/write/
 Disallow: /review/
 
 Sitemap: {{ '/sitemap.xml' | absolute_url }}
