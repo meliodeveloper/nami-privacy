@@ -101,7 +101,14 @@
     .ed-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; }
     .ed-checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 0.88rem; }
     .ed-checks input { margin-top: 3px; }
-    .ed-source { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .ed-source { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+    .ed-source .ed-num { flex: 0 0 auto; min-width: 2.2em; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .ed-facts { flex-basis: 100%; margin-top: 8px; }
+    .ed-facts summary { cursor: pointer; font-weight: 600; }
+    .ed-facts ul { margin: 6px 0 0; padding-left: 1.2em; }
+    .ed-facts li { margin-bottom: 6px; }
+    .ed-facts .ed-fact-src { margin-left: 6px; font-size: 0.9em; }
+    .ed-facts .ed-fact-worked { margin-left: 6px; font-size: 0.85em; color: var(--ink-soft); }
     .ed-source .ed-input { flex: 1 1 200px; }
     details.ed-more summary { cursor: pointer; font-weight: 600; }
     details.ed-more[open] summary { margin-bottom: 12px; }

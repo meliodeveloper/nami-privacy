@@ -139,11 +139,23 @@
     }
   }
 
+  // A footnote after a fact: [1] is the first source. Not a link's
+  // [words](...) or a picture's ![...].
+  const FOOTNOTE = /(?<!!)\[(\d{1,2})\](?!\()/g;
+
+  function hasFootnotes(article) {
+    return (article.sections || []).some((s) => new RegExp(FOOTNOTE.source).test(String(s.text || "")));
+  }
+
   // Markdown to safe HTML: paragraphs, ### sub-headings, bullet and
-  // numbered lists, bold, italics, links, and a picture on its own line
-  // (its description becomes the caption).
-  function markdown(text) {
-    const html = window.marked.parse(String(text || ""), { gfm: true, breaks: false });
+  // numbered lists, bold, italics, links, footnotes, and a picture on its
+  // own line (its description becomes the caption). count is how many
+  // sources there are; a footnote past it stays as typed.
+  function markdown(text, count) {
+    const max = Number(count) || 0;
+    // The space before a footnote goes, so the number sits on the word.
+    const source = String(text || "").replace(/[ \t]*(?<!!)\[(\d{1,2})\](?!\()/g, (whole, n) => (Number(n) >= 1 && Number(n) <= max ? `[${n}](#fn-${n})` : whole));
+    const html = window.marked.parse(source, { gfm: true, breaks: false });
     const clean = window.DOMPurify.sanitize(html, {
       ALLOWED_TAGS: ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "a", "img", "br", "blockquote"],
       ALLOWED_ATTR: ["href", "src", "alt", "title", "start"],
@@ -163,7 +175,16 @@
     template.content.querySelectorAll("img").forEach((img) => {
       if (!/^https:\/\//.test(img.getAttribute("src") || "")) img.remove();
     });
-    template.content.querySelectorAll("a").forEach(fixLink);
+    template.content.querySelectorAll("a").forEach((a) => {
+      const fn = /^#fn-(\d+)$/.exec(a.getAttribute("href") || "");
+      if (!fn) return fixLink(a);
+      // A footnote: a small raised number that jumps to its source.
+      a.className = "fn-ref";
+      a.setAttribute("aria-label", "Source " + fn[1]);
+      const sup = document.createElement("sup");
+      a.replaceWith(sup);
+      sup.append(a);
+    });
     return template.content;
   }
 
@@ -266,7 +287,7 @@
     sections.forEach((section, index) => {
       const block = el("section");
       if (section.heading) block.append(el("h2", { class: "section-title", text: section.heading }));
-      block.append(markdown(section.text));
+      block.append(markdown(section.text, (article.sources || []).length));
       body.append(block);
       if (index === 1 && sections.length > 2) {
         const inline = ctaNode("inline");
@@ -274,16 +295,20 @@
       }
     });
 
-    const sources = (article.sources || []).filter((s) => s && s.name);
+    // Footnotes keep each source's place in the list, so [2] is always the
+    // second one.
+    const sources = article.sources || [];
+    const numbered = hasFootnotes(article);
     const foot = el("section", { class: "sources" });
-    if (sources.length) {
-      foot.append(el("p", { class: "sources-label", text: "Sources" }));
-      const list = el("ul");
-      for (const source of sources) {
+    if (sources.some((s) => s && s.name)) {
+      foot.append(el("p", { class: "sources-label", text: numbered ? "Footnotes" : "Sources" }));
+      const list = el(numbered ? "ol" : "ul", numbered ? { class: "footnotes" } : {});
+      sources.forEach((source, index) => {
+        if (!source || !source.name) return;
         const anchor = el("a", { href: source.url || "#", text: source.name });
         fixLink(anchor);
-        list.append(el("li", {}, [anchor]));
-      }
+        list.append(el("li", numbered ? { id: "fn-" + (index + 1), value: String(index + 1) } : {}, [anchor]));
+      });
       foot.append(list);
     }
     const checked = longDate(article.checked);
@@ -431,7 +456,7 @@
     }
   }
 
-  window.NamiReads = { markdown, articleNode, listNode, artURL, minutes, words, TOPICS, scene, MADE_ART };
+  window.NamiReads = { markdown, hasFootnotes, articleNode, listNode, artURL, minutes, words, TOPICS, scene, MADE_ART };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

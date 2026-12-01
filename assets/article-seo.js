@@ -25,6 +25,7 @@
   function plain(markdown) {
     return String(markdown || "")
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // pictures
+      .replace(/\s?(?<!!)\[\d{1,2}\](?!\()/g, "") // footnotes like [1]
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") // links keep their words
       .replace(/^#{1,6}\s+/gm, "")
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, "")
@@ -176,6 +177,21 @@
         label: "At least one source",
         tip: "Official sources first, such as GOV.UK or the FCA.",
       },
+      (() => {
+        // Footnotes like [1] each point at a source, and every source is used.
+        const count = (a.sources || []).length;
+        const used = new Set();
+        for (const s of a.sections || []) for (const m of String(s.text || "").matchAll(/(?<!!)\[(\d{1,2})\](?!\()/g)) used.add(Number(m[1]));
+        const wrong = [...used].filter((n) => n < 1 || n > count);
+        const unused = used.size ? (a.sources || []).map((_, i) => i + 1).filter((n) => !used.has(n)) : [];
+        return {
+          ok: wrong.length === 0 && unused.length === 0,
+          label: "Footnotes match the sources",
+          tip: wrong.length
+            ? "Footnote [" + wrong[0] + "] has no source. Sources are numbered in the order of the list, 1 to " + count + "."
+            : "Source " + unused.join(", ") + " isn't a footnote anywhere. Put [" + unused[0] + "] after the fact it backs up, or remove it.",
+        };
+      })(),
       {
         ok: monthsSince(a.checked, now) <= 12,
         label: "Facts checked in the last year",

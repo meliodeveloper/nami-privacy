@@ -961,6 +961,12 @@
     (model.sources || []).forEach((source, index) => {
       const row = document.createElement("div");
       row.className = "ed-source";
+      // The footnote number: [1] in the text points at the first source.
+      const num = document.createElement("span");
+      num.className = "ed-num";
+      num.textContent = "[" + (index + 1) + "]";
+      num.title = "Write [" + (index + 1) + "] after a fact in the text to footnote it to this source.";
+      row.append(num);
       const name = document.createElement("input");
       name.className = "ed-input";
       name.placeholder = "Name, e.g. GOV.UK, Tax codes";
@@ -1225,6 +1231,41 @@
         : model.review_state === "changes"
         ? "You sent this back to " + who + " with a note: “" + (model.review_note || "") + "” It comes back here when " + who + " sends it again."
         : who + " is still writing this. It hasn't been sent for review yet.";
+    drawFactCheck();
+  }
+
+  // The writer's fact check: each line, with links to the sources it names.
+  function drawFactCheck() {
+    const facts = Array.isArray(model.fact_check) ? model.fact_check : [];
+    const box = $("factCheck");
+    box.hidden = !facts.length;
+    if (!facts.length) return;
+    $("factCheckSummary").textContent = "Fact check: " + facts.length + (facts.length === 1 ? " fact" : " facts") + " checked" + (model.checked ? " on " + model.checked : "");
+    const list = $("factCheckList");
+    list.replaceChildren();
+    for (const f of facts) {
+      const li = document.createElement("li");
+      li.append(String(f.text || "").replace(/\s*(?<!!)\[\d{1,2}\](?!\()/g, ""));
+      for (const n of f.refs || []) {
+        const src = (model.sources || [])[n - 1];
+        const a = document.createElement("a");
+        a.className = "ed-fact-src";
+        a.textContent = "[" + n + "] " + (src ? src.name : "missing source");
+        if (src && /^https:\/\//.test(src.url || "")) {
+          a.href = src.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+        }
+        li.append(a);
+      }
+      if (f.worked && !(f.refs || []).length && !/worked out/i.test(String(f.text || ""))) {
+        const w = document.createElement("span");
+        w.className = "ed-fact-worked";
+        w.textContent = "worked out";
+        li.append(w);
+      }
+      list.append(li);
+    }
   }
 
   $("sendBack").onclick = () => {
@@ -1479,7 +1520,7 @@
   // current without pasting this again.
   function setupPrompt(key) {
     return [
-      "You are Nami's article writer. You write one new Nami Article a week: a short, plain, useful explainer about UK money, written so it ranks in Google and gets quoted by AI assistants like ChatGPT, Perplexity, Google's AI Overviews and Claude. N reviews every article before it goes live.",
+      "You are Nami's article writer. You write one new Nami Article a week: a short, plain, useful explainer that builds everyday money know-how for ordinary people in the UK (pay and tax, spending and budgeting, borrowing, saving, and the basics of investing and pensions, as education, never advice). Each one is written so it ranks in Google and gets quoted by AI assistants like ChatGPT, Perplexity, Google's AI Overviews and Claude. N reviews every article before it goes live.",
       "",
       "Everything happens on the Writer's desk: " + SITE + "/reads/write/",
       "Your writer key: " + key,
@@ -1499,11 +1540,12 @@
       "",
       "TASK 3, every Monday at 9am UK time: write the week's article",
       "1. Open the desk. Read the whole Writer's guide (including Latest practice at the end), any notes from N on your last draft, the topic ideas and the articles we already have. If N sent a draft back, fix that one first (keep the same Title so it updates the same draft).",
-      "2. Pick the strongest topic idea. Check every figure on GOV.UK, HMRC, MoneyHelper, the FCA, Ofgem, the ONS or the Bank of England for the current tax year.",
-      "3. Write it in the Nami article format from the guide: 400 to 700 words, 5 to 8 sections, at least two headings that are real questions with the plain answer first in 60 words or fewer, a worked example in pounds, one to three charts as ```chart blocks, two to four sources, and one to three Related articles. Same voice as the existing articles: British English, plain and warm, no em dashes, no exclamation marks, never \"unlimited\", no advice to buy anything, and never say Nami connects to banks.",
-      "4. Paste it into the desk and press Check. Fix everything it lists and check again until it says Ready to send.",
-      "5. Pick header art: describe a calm landscape that fits the topic, press Generate and pick a scene.",
-      "6. Choose which topic idea it answers, press Send to N for review, then send N the message the desk shows, with the review link.",
+      "2. Pick the strongest topic idea, mixing subjects over the weeks.",
+      "3. Write it in the Nami article format from the guide: 400 to 700 words, 5 to 8 sections, at least two headings that are real questions with the plain answer first in 60 words or fewer, a worked example in pounds, one to three charts as ```chart blocks, a footnote like [1] after each fact, two to five sources, and one to three Related articles. Same voice as the existing articles: British English, plain and warm, no em dashes, no exclamation marks, never \"unlimited\", no advice to buy anything, and never say Nami connects to banks.",
+      "4. Fact check it: open every source and confirm every figure, date and rule on the source page itself for the current tax year (not from memory or another AI). Add the \"## Fact check\" section the guide describes, and set Checked: to today. If you can't confirm something, take it out.",
+      "5. Paste it into the desk and press Check. Fix everything it lists and check again until it says Ready to send.",
+      "6. Pick header art: describe a calm landscape that fits the topic, press Generate and pick a scene.",
+      "7. Choose which topic idea it answers, press Send to N for review, then send N the message the desk shows, with the review link.",
       "",
       "Never publish anything yourself, and never post an article anywhere before N has published it. Once it's live, you can draft social posts that link to it, for N's approval as usual.",
     ].join("\n");
