@@ -43,7 +43,7 @@ const MADE_ART = SUPABASE_URL + "/storage/v1/object/public/article-images/art/";
 
 const OUT = path.join(repo, "_articles");
 // Folders under /reads/ that an article address must never take.
-const RESERVED = new Set(["art", "editor", "img", "index", "index.json"]);
+const RESERVED = new Set(["art", "editor", "img", "index", "index.json", "write"]);
 
 const TOPICS = { pay_tax: "Pay & tax", spending: "Spending", borrowing: "Borrowing", saving: "Saving" };
 
