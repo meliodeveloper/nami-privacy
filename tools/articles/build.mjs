@@ -299,6 +299,7 @@ function page(article, all, knownIds) {
       title: r.title,
       dek: r.dek || "",
       thumb: artURL(r, false),
+      topic: r.topic,
       topic_label: TOPICS[r.topic] || r.topic,
       minutes: minutes(r),
       listed: r.listed !== false,

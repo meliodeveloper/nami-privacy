@@ -199,9 +199,19 @@
     ]);
   }
 
+  // A read's doodle cover (6 Dec 2026, the app's own): its topic's line
+  // drawing on the topic's colour (assets/covers.js), saving's for none.
+  function cover(kind, topic) {
+    const covers = window.NAMI_COVERS || {};
+    const key = Object.prototype.hasOwnProperty.call(covers, topic) ? topic : "saving";
+    const node = el("div", { class: kind + " cover topic-" + key });
+    node.innerHTML = covers[key] || "";
+    return node;
+  }
+
   function card(article) {
     return el("a", { class: "card", href: readURL(article.id) }, [
-      el("div", { class: "card-art" }, [el("img", { src: artURL(article, false), alt: "", loading: "lazy" })]),
+      cover("card-art", article.topic),
       el("div", { class: "card-body" }, [
         chips(article),
         el("h3", { text: article.title }),
@@ -267,12 +277,7 @@
   function articleNode(article, all) {
     const root = el("article", { class: "read" });
 
-    const hero = el("div", { class: "hero" }, [el("img", { src: artURL(article, false), alt: "" })]);
-    hero.querySelector("img").addEventListener("error", function () {
-      this.remove();
-      hero.classList.add("hero-plain", "topic-" + article.topic);
-    });
-    root.append(hero);
+    root.append(cover("hero", article.topic));
 
     const head = el("header", { class: "read-head" }, [
       el("a", { class: "back", href: homeURL() }, ["‹ All articles"]),
