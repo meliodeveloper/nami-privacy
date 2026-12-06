@@ -89,7 +89,7 @@
 
 <div id="reads-root">
   <div class="list-only">
-    <div class="hero"><img src="{{ '/reads/art/reads.jpg' | relative_url }}" alt="" /></div>
+    <div class="hero cover topic-saving">{% include cover.html topic="saving" %}</div>
     <header class="page-head">
       <h1>Nami Articles</h1>
       <p>Short, plain articles about pay, tax, spending, borrowing and saving in the UK.</p>
@@ -108,7 +108,7 @@
           <div class="cards">
           {%- for r in in_topic %}
             <a class="card" href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">
-              <div class="card-art"><img src="{{ r.thumb }}" alt="" loading="lazy" /></div>
+              <div class="card-art cover topic-{{ r.topic }}">{% include cover.html topic=r.topic %}</div>
               <div class="card-body">
                 <div class="chips"><span class="chip">{{ r.topic_label | escape }}</span><span class="chip">{{ r.minutes }} min read</span></div>
                 <h3>{{ r.title | escape }}</h3>

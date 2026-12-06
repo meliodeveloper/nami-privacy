@@ -84,6 +84,36 @@
       border-radius: 20px; overflow: hidden; transition: transform 160ms ease, box-shadow 160ms ease; }
     .card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08); }
     .card-art { aspect-ratio: 16 / 9; overflow: hidden; }
+    /* DOODLE COVERS (6 Dec 2026, the app's own): a topic's line drawing on its
+       colour, in place of the painted scenes. _includes/cover.html and
+       assets/covers.js hold the drawings. */
+    .cover { display: grid; place-items: center; background: var(--cover, #E7DFF3); }
+    .cover.topic-pay_tax { --cover: #DCE6F5; } .cover.topic-spending { --cover: #DDEBD9; }
+    .cover.topic-borrowing { --cover: #F8DDD1; } .cover.topic-saving { --cover: #E7DFF3; }
+    @media (prefers-color-scheme: dark) {
+      .cover { --cover: #2D2838; } .cover.topic-pay_tax { --cover: #232C3A; } .cover.topic-spending { --cover: #24302A; }
+      .cover.topic-borrowing { --cover: #3B2A24; } .cover.topic-saving { --cover: #2D2838; }
+    }
+    .card-art.cover svg { width: 72%; height: 84%; }
+    .hero.cover svg { width: min(62%, 520px); height: 62%; margin-bottom: 12%; }
+    .dd { overflow: visible; --y: #F3D46B; --c: #EE8F6E; --b: #8FB2E3; --w: #FFFFFF; --k: var(--ink); }
+    @media (prefers-color-scheme: dark) { .dd { --w: #2A2824; } }
+    .dd .ln { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .dd .dash { stroke-dasharray: 3 6; }
+    .dd .f { stroke: none; transform: translate(3px, 2.5px); }
+    .dd .y { fill: var(--y); } .dd .c { fill: var(--c); } .dd .b { fill: var(--b); } .dd .w { fill: var(--w); } .dd .k { fill: var(--k); }
+    .dd .ln[pathLength] { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: dd-draw .55s ease-out forwards; }
+    .dd .f { opacity: 0; animation: dd-fade .35s .18s forwards; }
+    .dd .bob { animation: dd-bob 2.4s ease-in-out infinite; }
+    .dd .spin { animation: dd-spin 6s linear infinite; } .dd .slow { animation-duration: 24s; }
+    @keyframes dd-draw { to { stroke-dashoffset: 0; } }
+    @keyframes dd-fade { to { opacity: 1; } }
+    @keyframes dd-bob { 50% { transform: translateY(-6px); } }
+    @keyframes dd-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .dd .ln[pathLength] { animation: none; stroke-dashoffset: 0; }
+      .dd .bob, .dd .spin { animation: none; }
+    }
     .card-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .card-body { padding: 16px 18px 20px; }
     .card-body .chips { margin-bottom: 10px; }
