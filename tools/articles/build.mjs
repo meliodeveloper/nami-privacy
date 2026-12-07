@@ -67,13 +67,36 @@ const DOODLES = (() => {
   return sandbox.window.NAMI_DOODLES;
 })();
 
+// A topic's own drawing from the editor (read_topics.doodle_art), checked
+// and drawn by the same converter as the app and the editor
+// (assets/doodle-json.js, a copy of Clarity-Finance-Swift
+// supabase/functions/_shared/doodle_json.js).
+const DOODLE_JSON = (() => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(repo, "assets/doodle-json.js"), "utf8"), sandbox);
+  return sandbox.window.NamiDoodleJSON;
+})();
+
+// The topic's drawing when it has one that passes the app's check, else its
+// built-in doodle, else the general one.
+function topicSVG(t) {
+  if (t.doodle_art && DOODLE_JSON.validate(t.doodle_art).ok) return DOODLE_JSON.toSVG(t.doodle_art);
+  return DOODLES.svg[t.doodle] || DOODLES.svg[DOODLES.fallback];
+}
+
+async function topicRows(columns) {
+  const response = await fetch(SUPABASE_URL + "/rest/v1/read_topics?select=" + columns + "&order=sort_order.asc,id.asc", {
+    headers: { apikey: PUBLISHABLE_KEY, Accept: "application/json" },
+  });
+  return response.ok ? response.json() : null;
+}
+
 async function loadTopics() {
   let rows = null;
   try {
-    const response = await fetch(SUPABASE_URL + "/rest/v1/read_topics?select=id,title,sort_order,doodle,tint&order=sort_order.asc,id.asc", {
-      headers: { apikey: PUBLISHABLE_KEY, Accept: "application/json" },
-    });
-    if (response.ok) rows = await response.json();
+    // doodle_art arrived with 20261208000000_read_topic_doodle_art; before
+    // that migration has run, the same list without it.
+    rows = (await topicRows("id,title,sort_order,doodle,tint,doodle_art")) ?? (await topicRows("id,title,sort_order,doodle,tint"));
   } catch (_) {}
   if (!Array.isArray(rows) || !rows.length) rows = SEED_TOPICS;
   const topics = rows
@@ -83,7 +106,7 @@ async function loadTopics() {
       id: t.id,
       title: String(t.title),
       tint: TINTS.includes(t.tint) ? t.tint : "neutral",
-      svg: DOODLES.svg[t.doodle] || DOODLES.svg[DOODLES.fallback],
+      svg: topicSVG(t),
     }));
   for (const key of Object.keys(TOPICS)) delete TOPICS[key];
   for (const t of topics) TOPICS[t.id] = t.title;

@@ -461,9 +461,15 @@
   ];
   const BUILT_IN = OLD_TOPICS.map((t) => t[0]);
   const TOPIC_COLUMNS = "id,title,sort_order,doodle,tint,symbol,legacy_topic";
+  let drawingsLive = false; // false before read_topics.doodle_art exists
 
   async function loadTopics() {
-    const { data, error } = await sb.from("read_topics").select(TOPIC_COLUMNS).order("sort_order", { ascending: true }).order("id", { ascending: true });
+    const query = (columns) => sb.from("read_topics").select(columns).order("sort_order", { ascending: true }).order("id", { ascending: true });
+    // A topic's own drawing (doodle_art) came with a later migration; until
+    // it has run, the list without it.
+    let { data, error } = await query(TOPIC_COLUMNS + ",doodle_art");
+    drawingsLive = !error;
+    if (error) ({ data, error } = await query(TOPIC_COLUMNS));
     if (error || !Array.isArray(data) || !data.length) {
       topicsLive = false;
       topicRows = window.NamiReads.setTopics(window.NamiReads.SEED_TOPICS).map((t) => ({ ...t, symbol: "book", legacy_topic: null }));
@@ -1423,10 +1429,63 @@
     }
   }
 
-  function coverBox(doodle, tint) {
+  // A topic's picture on its colour: its own drawing when it has one that
+  // passes the app's check, else the built-in doodle.
+  function coverBox(doodle, tint, art) {
     const box = h("div", { class: "cover tint-" + tint });
-    box.innerHTML = window.NamiReads.doodleSVG(doodle);
+    box.innerHTML = window.NamiReads.topicSVG({ doodle, doodle_art: drawingOk(art) ? art : null });
     return box;
+  }
+
+  const DoodleJSON = () => window.NamiDoodleJSON;
+  const drawingOk = (art) => !!(art && typeof art === "object" && DoodleJSON() && DoodleJSON().validate(art).ok);
+
+  // ---------- a topic's own drawing ----------
+
+  // One drawing as readers see it, in one colour scheme: the topic chip
+  // (36 by 24, cropped to the drawing), the group head beside the topic's
+  // name (48 by 32) and the cover on the topic's colour (all 160 by 110).
+  function drawingScheme(art, tint, title, scheme) {
+    const J = DoodleJSON();
+    const f = J.focusOf(art);
+    const crop = [f.x, f.y, f.width, f.height];
+    const small = (w, hgt) => {
+      const holder = h("span", { class: "ed-art-small", style: "width:" + w + "px;height:" + hgt + "px" });
+      holder.innerHTML = J.toSVG(art, { viewBox: crop });
+      return holder;
+    };
+    const cover = h("div", { class: "ed-art-cover cover tint-" + tint });
+    cover.innerHTML = J.toSVG(art);
+    const name = title || "Topic";
+    return h("div", { class: "ed-art-scheme ed-scheme-" + scheme }, [
+      h("span", { class: "ed-art-scheme-label", text: scheme === "dark" ? "Dark" : "Light" }),
+      h("span", { class: "ed-art-chip" }, [small(36, 24), h("span", { text: name })]),
+      h("span", { class: "ed-art-head" }, [small(48, 32), h("span", { text: name })]),
+      cover,
+    ]);
+  }
+
+  function drawingPreview(art, tint, title) {
+    return h("div", { class: "ed-art-preview" }, [drawingScheme(art, tint, title, "light"), drawingScheme(art, tint, title, "dark")]);
+  }
+
+  async function requestDoodles(prompt) {
+    const { data, error } = await sb.functions.invoke("topic-doodle", { body: { prompt } });
+    if (error) {
+      let message = "";
+      try {
+        message = (await error.context.json()).error || "";
+      } catch (_) {}
+      throw new Error(message || "The drawing service didn't answer. Try again.");
+    }
+    const J = DoodleJSON();
+    const options = [];
+    for (const option of (data && data.doodles) || []) {
+      const read = J.fromSVG(option && option.svg_body, { fit: [160, 110] });
+      if (read.ok) options.push({ name: String(option.name || "").slice(0, 40), drawing: read.drawing });
+    }
+    if (!options.length) throw new Error("That didn't come out right. Try again, or word it differently.");
+    return options;
   }
 
   function drawTopics(openId) {
@@ -1445,8 +1504,11 @@
       const li = h("li");
       li.append(
         h("div", { class: "ed-topic-row" }, [
-          coverBox(t.doodle, t.tint),
-          h("div", { class: "ed-topic-name" }, [h("strong", { text: t.title }), h("small", { text: articleWord(count) })]),
+          coverBox(t.doodle, t.tint, t.doodle_art),
+          h("div", { class: "ed-topic-name" }, [
+            h("strong", { text: t.title }),
+            h("small", { text: articleWord(count) + (drawingOk(t.doodle_art) ? " · Own drawing" : "") }),
+          ]),
           h("div", { class: "ed-topic-actions" }, [up, down, edit]),
         ])
       );
@@ -1467,8 +1529,9 @@
     const isNew = !row;
     const builtIn = !isNew && BUILT_IN.includes(row.id);
     const st = isNew
-      ? { title: "", doodle: "coverSave", tint: "teal", legacy: "saving" }
-      : { title: row.title, doodle: row.doodle, tint: row.tint, legacy: row.legacy_topic || "saving" };
+      ? { title: "", doodle: "coverSave", tint: "teal", legacy: "saving", art: null }
+      : { title: row.title, doodle: row.doodle, tint: row.tint, legacy: row.legacy_topic || "saving", art: drawingOk(row.doodle_art) ? row.doodle_art : null };
+    const artBefore = st.art;
     const box = h("div", { class: isNew ? "" : "ed-topic-edit" });
     const message = h("div", { hidden: "" });
     const showMessage = (kind, text) => {
@@ -1493,6 +1556,7 @@
     name.oninput = () => {
       st.title = name.value;
       drawKey();
+      redrawPreviews();
     };
     drawKey();
     box.append(nameField);
@@ -1510,7 +1574,150 @@
         };
         doodleGrid.append(b);
       }
+      redrawPreviews();
     };
+
+    // The topic's own drawing: drawn from a few words, or pasted as SVG.
+    const ownBox = h("div", { class: "ed-art-own" });
+    const doodleHint = h("small");
+    const drawn = h("div", { class: "ed-art-draw" });
+    let options = []; // the last three drawn, or the pasted one
+    let pasted = null;
+    const optionsBox = h("div", { class: "ed-art-options", "aria-live": "polite" });
+    const pastedBox = h("div", { class: "ed-art-options" });
+
+    const optionCard = (option, n) => {
+      const picked = st.art === option.drawing;
+      const use = h("button", { class: "ed-btn small" + (picked ? " primary" : ""), type: "button", "aria-pressed": String(picked), text: picked ? "Picked" : "Use this drawing" });
+      use.onclick = () => {
+        st.art = option.drawing;
+        drawOwn();
+        redrawPreviews();
+        showMessage("ok", "Picked. Save changes to put it on the topic.");
+      };
+      return h("div", { class: "ed-art-option" + (picked ? " picked" : "") }, [
+        h("div", { class: "ed-art-option-head" }, [h("strong", { text: option.name || "Option " + n }), use]),
+        drawingPreview(option.drawing, st.tint, st.title.trim()),
+      ]);
+    };
+
+    function redrawPreviews() {
+      optionsBox.replaceChildren(...options.map((o, i) => optionCard(o, i + 1)));
+      pastedBox.replaceChildren(...(pasted ? [optionCard(pasted, 1)] : []));
+      drawOwn();
+    }
+
+    function drawOwn() {
+      ownBox.replaceChildren();
+      doodleHint.className = st.art ? "ed-art-backup" : "ed-art-hint";
+      if (!st.art) {
+        doodleHint.replaceChildren("The drawing on this topic's cards and article headers.");
+        return;
+      }
+      doodleHint.replaceChildren(
+        h("strong", { text: "Built-in backup. " }),
+        "Nami 2.3.2 and the next update show this built-in doodle instead; later versions show your drawing."
+      );
+      const remove = h("button", { class: "ed-btn small", type: "button", text: "Remove drawing" });
+      remove.onclick = () => {
+        st.art = null;
+        redrawPreviews();
+        showMessage("ok", st.art === artBefore ? "" : "Drawing removed. Save changes to go back to the built-in doodle.");
+      };
+      ownBox.append(
+        h("div", { class: "ed-art-own-head" }, [
+          h("span", { text: "Your drawing" }),
+          h("small", { text: st.art === artBefore ? "On the topic now." : "Not saved yet." }),
+          h("span", { class: "ed-spacer" }),
+          remove,
+        ]),
+        drawingPreview(st.art, st.tint, st.title.trim())
+      );
+    }
+
+    if (drawingsLive) {
+      const brief = h("input", {
+        class: "ed-input",
+        maxlength: "200",
+        autocomplete: "off",
+        placeholder: "Describe it in a few words, for example a credit card with a padlock",
+        "aria-label": "Describe the doodle",
+      });
+      const draw = h("button", { class: "ed-btn primary", type: "button", text: "Draw" });
+      const status = h("p", { class: "ed-hint ed-art-status", hidden: "" });
+      const drawError = h("div", { class: "ed-error", hidden: "" });
+      const run = async () => {
+        const prompt = brief.value.replace(/\s+/g, " ").trim();
+        drawError.hidden = true;
+        if (!prompt) {
+          drawError.textContent = "Describe the doodle in a few words.";
+          drawError.hidden = false;
+          return;
+        }
+        if (draw.disabled) return;
+        draw.disabled = true;
+        draw.textContent = "Drawing…";
+        status.textContent = "Drawing three options. This can take up to a minute.";
+        status.hidden = false;
+        optionsBox.replaceChildren(...[1, 2, 3].map(() => h("div", { class: "ed-art-option ed-art-waiting" })));
+        try {
+          options = await requestDoodles(prompt);
+          status.textContent = "Pick one, or draw again for three more.";
+        } catch (error) {
+          options = [];
+          status.hidden = true;
+          drawError.textContent = plain(error);
+          drawError.hidden = false;
+        } finally {
+          draw.disabled = false;
+          draw.textContent = "Draw";
+          redrawPreviews();
+        }
+      };
+      draw.onclick = run;
+      brief.onkeydown = (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          run();
+        }
+      };
+
+      // Paste SVG (advanced): the same conversion as the drawn options.
+      const svgText = h("textarea", { class: "ed-input ed-art-svg", rows: "5", spellcheck: "false", placeholder: '<svg viewBox="0 0 160 110">…</svg>', "aria-label": "SVG" });
+      const check = h("button", { class: "ed-btn", type: "button", text: "Preview" });
+      const pasteError = h("div", { class: "ed-error", hidden: "" });
+      check.onclick = () => {
+        pasteError.hidden = true;
+        const read = DoodleJSON().fromSVG(svgText.value, { fit: [160, 110] });
+        if (!read.ok) {
+          pasted = null;
+          pasteError.textContent = read.error;
+          pasteError.hidden = false;
+        } else {
+          pasted = { name: "Pasted drawing", drawing: read.drawing };
+        }
+        redrawPreviews();
+      };
+      const paste = h("details", { class: "ed-art-paste" }, [
+        h("summary", { text: "Paste SVG (advanced)" }),
+        h("p", { class: "ed-hint", text: "A 160 by 110 SVG made of paths and simple shapes (rectangles, circles, lines, polygons). Fills take the nearest Nami colour; strokes become ink lines. Other sizes are scaled to fit." }),
+        svgText,
+        h("div", { class: "ed-form-actions" }, [check]),
+        pasteError,
+        pastedBox,
+      ]);
+
+      drawn.append(
+        h("span", { class: "ed-art-title", text: "Draw a new doodle" }),
+        h("div", { class: "ed-art-row" }, [brief, draw]),
+        status,
+        drawError,
+        optionsBox,
+        paste
+      );
+    } else {
+      drawn.append(h("p", { class: "ed-hint", text: "Drawing a new doodle needs the server's latest update. Until then, pick a built-in one." }));
+    }
     const drawSwatches = () => {
       swatches.replaceChildren();
       for (const [key, label] of window.NamiReads.TINTS) {
@@ -1526,7 +1733,7 @@
     drawDoodles();
     drawSwatches();
     box.append(
-      h("div", { class: "ed-field" }, [h("span", { text: "Doodle" }), doodleGrid, h("small", { text: "The drawing on this topic's cards and article headers." })]),
+      h("div", { class: "ed-field" }, [h("span", { text: "Doodle" }), ownBox, doodleHint, doodleGrid, drawn]),
       h("div", { class: "ed-field" }, [h("span", { text: "Colour" }), swatches])
     );
 
@@ -1576,6 +1783,7 @@
           if (!key) return showMessage("error", "Use some letters or numbers in the name.");
           const sort = topicRows.reduce((m, t) => Math.max(m, t.sort_order), 0) + 10;
           const fresh = { id: key, title, sort_order: sort, doodle: st.doodle, tint: st.tint, symbol: "book", legacy_topic: st.legacy };
+          if (st.art) fresh.doodle_art = st.art;
           const { error } = await sb.from("read_topics").insert(fresh);
           if (error) return showMessage("error", topicError(error));
           topicRows.push(fresh);
@@ -1586,6 +1794,8 @@
         } else {
           const patch = { title, doodle: st.doodle, tint: st.tint };
           if (!builtIn) patch.legacy_topic = st.legacy;
+          // Only when it changed, so a topic saves before doodle_art exists.
+          if (st.art !== artBefore) patch.doodle_art = st.art;
           const { error } = await sb.from("read_topics").update(patch).eq("id", row.id);
           if (error) return showMessage("error", topicError(error));
           Object.assign(row, patch);
@@ -1625,7 +1835,8 @@
 
   function topicError(error) {
     if (error.code === "23505") return "There's already a topic with that key. Try a different name.";
-    if (error.code === "23514") return "Something in the form isn't allowed. Check the name and the older-apps choice.";
+    if (error.code === "23514") return /doodle_art/.test(error.message || "") ? "That drawing is too big to save. Try a simpler one." : "Something in the form isn't allowed. Check the name and the older-apps choice.";
+    if (error.code === "PGRST204" && /doodle_art/.test(error.message || "")) return "Drawings can't be saved until the server has its latest update.";
     if (error.code === "23503") return "Move its articles to another topic first.";
     return plain(error);
   }

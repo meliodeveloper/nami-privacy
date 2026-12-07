@@ -50,6 +50,7 @@
         tint: TINT_NAMES.includes(t.tint) ? t.tint : "neutral",
         symbol: t.symbol,
         legacy_topic: t.legacy_topic,
+        doodle_art: drawingOrNull(t.doodle_art),
       }))
       .sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
@@ -75,6 +76,23 @@
     return t ? t.title : MORE_READS;
   }
 
+  // A topic's own drawing from the editor (read_topics.doodle_art), kept
+  // only if it passes the app's own check (assets/doodle-json.js); the topic
+  // draws its built-in doodle otherwise, as the app does.
+  function drawingOrNull(art) {
+    const J = window.NamiDoodleJSON;
+    return art && typeof art === "object" && J && J.validate(art).ok ? art : null;
+  }
+
+  // A topic's picture: its own drawing when it has one, else its doodle.
+  function topicSVG(t) {
+    if (t && t.doodle_art && window.NamiDoodleJSON) {
+      const svg = window.NamiDoodleJSON.toSVG(t.doodle_art);
+      if (svg) return svg;
+    }
+    return doodleSVG(t ? t.doodle : "");
+  }
+
   // The doodle's drawing for a key: the library's general doodle for one it
   // doesn't have, and the old four-topic drawings if an older covers.js is cached.
   function doodleSVG(key) {
@@ -86,7 +104,12 @@
 
   async function loadTopics() {
     try {
-      const rows = await rest("read_topics?select=id,title,sort_order,doodle,tint&order=sort_order.asc,id.asc");
+      // doodle_art arrived after the topics themselves: before its migration
+      // has run, ask again without it.
+      const order = "&order=sort_order.asc,id.asc";
+      const rows = await rest("read_topics?select=id,title,sort_order,doodle,tint,doodle_art" + order).catch(() =>
+        rest("read_topics?select=id,title,sort_order,doodle,tint" + order)
+      );
       return setTopics(rows);
     } catch (_) {
       return setTopics(SEED_TOPICS);
@@ -294,7 +317,7 @@
   function cover(kind, topic) {
     const t = topicById(topic);
     const node = el("div", { class: kind + " cover tint-" + (t ? t.tint : "neutral") });
-    node.innerHTML = doodleSVG(t ? t.doodle : "");
+    node.innerHTML = topicSVG(t);
     return node;
   }
 
@@ -554,7 +577,7 @@
     markdown, hasFootnotes, articleNode, listNode, artURL, minutes, words, scene, MADE_ART,
     TOPICS, TINTS, SEED_TOPICS, MORE_READS,
     topics: () => topicList.slice(),
-    setTopics, loadTopics, topicById, topicTitle, topicScene, doodleSVG,
+    setTopics, loadTopics, topicById, topicTitle, topicScene, doodleSVG, topicSVG,
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
