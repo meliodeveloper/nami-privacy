@@ -20,6 +20,20 @@
 
   let key = "";
   let brief = null;
+
+  // The topics the server names (id -> title, any number), so the preview
+  // shows a new topic's name; the doodle and colour stay general for one
+  // this page has no row for.
+  function useBriefTopics() {
+    const map = brief && brief.topics;
+    if (!map || typeof map !== "object" || !window.NamiReads) return;
+    const have = window.NamiReads.topics();
+    const rows = Object.entries(map).map(([id, title], i) => {
+      const known = have.find((t) => t.id === id);
+      return known ? { ...known, title: String(title) } : { id, title: String(title), sort_order: 1000 + i, doodle: "", tint: "neutral" };
+    });
+    window.NamiReads.setTopics(rows);
+  }
   let lastCheck = null; // { draft, issues, ready } for checkedText
   let checkedText = null;
   let art = null; // the picked header art's address
@@ -108,6 +122,7 @@
     $("keyButton").disabled = true;
     try {
       brief = await api("brief");
+      useBriefTopics();
       store("session", KEY_STORE, key);
       $("who").textContent = "Writing as " + brief.writer;
       $("signOut").hidden = false;
@@ -215,6 +230,7 @@
 
   async function refresh() {
     brief = await api("brief");
+      useBriefTopics();
     drawBrief();
   }
 

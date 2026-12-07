@@ -1,0 +1,16 @@
+{%- comment -%} One topic's group of cards on the list. group_id, group_title, items. {%- endcomment -%}
+        <section class="library-group" id="{{ include.group_id }}">
+          <h2>{{ include.group_title | escape }}</h2>
+          <div class="cards">
+          {%- for r in include.items %}
+            <a class="card" href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">
+              {% include cover.html topic=r.topic class="card-art" %}
+              <div class="card-body">
+                <div class="chips"><span class="chip">{{ r.topic_label | escape }}</span><span class="chip">{{ r.minutes }} min read</span></div>
+                <h3>{{ r.title | escape }}</h3>
+                <p>{{ r.dek | escape }}</p>
+              </div>
+            </a>
+          {%- endfor %}
+          </div>
+        </section>

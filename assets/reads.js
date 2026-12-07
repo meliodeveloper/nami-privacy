@@ -8,13 +8,91 @@
 
   const CFG = window.NAMI_CONFIG;
   const SITE = CFG.site;
-  const TOPICS = {
-    pay_tax: "Pay & tax",
-    spending: "Spending",
-    borrowing: "Borrowing",
-    saving: "Saving",
-  };
-  const TOPIC_ORDER = ["pay_tax", "spending", "borrowing", "saving"];
+  // ---------- topics ----------
+
+  // Topics live in public.read_topics (the editor's Topics screen adds,
+  // renames and reorders them), so a new one needs no new build. These six
+  // are the copy used if the table can't be read, for instance before it
+  // exists. They match the rows the migration seeds.
+  const SEED_TOPICS = [
+    { id: "pay_tax", title: "Pay & tax", sort_order: 10, doodle: "coverPay", tint: "periwinkle" },
+    { id: "spending", title: "Spending", sort_order: 20, doodle: "coverSpend", tint: "sage" },
+    { id: "borrowing", title: "Borrowing", sort_order: 30, doodle: "coverBorrow", tint: "peach" },
+    { id: "credit", title: "Credit", sort_order: 40, doodle: "coverCredit", tint: "teal" },
+    { id: "saving", title: "Saving", sort_order: 50, doodle: "coverSave", tint: "lilac" },
+    { id: "investing", title: "Investing", sort_order: 60, doodle: "iChart", tint: "sage" },
+  ];
+  const TINTS = [
+    ["periwinkle", "Periwinkle"],
+    ["sage", "Sage"],
+    ["peach", "Peach"],
+    ["lilac", "Lilac"],
+    ["rose", "Rose"],
+    ["teal", "Teal"],
+    ["neutral", "Neutral"],
+  ];
+  const TINT_NAMES = TINTS.map((t) => t[0]);
+  const MORE_READS = "More reads";
+  const has = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
+
+  let topicList = [];
+  // id -> title, kept up to date in place so older callers holding it still work.
+  const TOPICS = {};
+
+  function cleanTopics(rows) {
+    return (Array.isArray(rows) ? rows : [])
+      .filter((t) => t && typeof t.id === "string" && t.id && typeof t.title === "string" && t.title)
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        sort_order: Number.isFinite(Number(t.sort_order)) ? Number(t.sort_order) : 1000,
+        doodle: typeof t.doodle === "string" ? t.doodle : "",
+        tint: TINT_NAMES.includes(t.tint) ? t.tint : "neutral",
+        symbol: t.symbol,
+        legacy_topic: t.legacy_topic,
+      }))
+      .sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  // Sets the topics every drawing function uses (the seed copy if there are none).
+  function setTopics(rows) {
+    let list = cleanTopics(rows);
+    if (!list.length) list = cleanTopics(SEED_TOPICS);
+    topicList = list;
+    for (const key of Object.keys(TOPICS)) delete TOPICS[key];
+    for (const t of list) TOPICS[t.id] = t.title;
+    return list;
+  }
+  setTopics(SEED_TOPICS);
+
+  function topicById(id) {
+    return topicList.find((t) => t.id === id) || null;
+  }
+
+  // A topic's name; "More reads" for one that is not in the list.
+  function topicTitle(id) {
+    const t = topicById(id);
+    return t ? t.title : MORE_READS;
+  }
+
+  // The doodle's drawing for a key: the library's general doodle for one it
+  // doesn't have, and the old four-topic drawings if an older covers.js is cached.
+  function doodleSVG(key) {
+    const lib = window.NAMI_DOODLES;
+    if (lib && lib.svg) return lib.svg[has(lib.svg, key) ? key : lib.fallback] || "";
+    const covers = window.NAMI_COVERS || {};
+    return covers.saving || "";
+  }
+
+  async function loadTopics() {
+    try {
+      const rows = await rest("read_topics?select=id,title,sort_order,doodle,tint&order=sort_order.asc,id.asc");
+      return setTopics(rows);
+    } catch (_) {
+      return setTopics(SEED_TOPICS);
+    }
+  }
+
   const params = new URLSearchParams(location.search);
   // Opened from inside the Nami app: no "get the app" button.
   const inApp = params.has("in_app");
@@ -55,8 +133,19 @@
     return node;
   }
 
+  // The painted scene an article with no art of its own uses: its topic's
+  // (pay_tax, spending, borrowing, saving), else its older-apps topic's, else Reads.
+  const SCENE_TOPICS = ["pay_tax", "spending", "borrowing", "saving"];
+  function topicScene(topicId, legacy) {
+    if (SCENE_TOPICS.includes(topicId)) return "topic-" + topicId.replace(/_/g, "-");
+    if (SCENE_TOPICS.includes(legacy)) return "topic-" + legacy.replace(/_/g, "-");
+    return "reads";
+  }
+
   function scene(article) {
-    return article.art || "topic-" + String(article.topic || "").replace(/_/g, "-");
+    if (article.art) return article.art;
+    const t = topicById(article.topic);
+    return topicScene(String(article.topic || ""), t && t.legacy_topic);
   }
 
   // Art made in the editor lives in the article-images bucket; its
@@ -194,18 +283,18 @@
         el("img", { src: SITE + "/assets/nami-icon.png", alt: "" }),
         "Nami Articles",
       ]),
-      el("span", { class: "chip", text: TOPICS[article.topic] || article.topic }),
+      el("span", { class: "chip", text: topicTitle(article.topic) }),
       el("span", { class: "chip", text: article.listed === false ? "Explainer" : minutes(article) + " min read" }),
     ]);
   }
 
-  // A read's doodle cover (6 Dec 2026, the app's own): its topic's line
-  // drawing on the topic's colour (assets/covers.js), saving's for none.
+  // A read's doodle cover (the app's own): its topic's line drawing on the
+  // topic's colour. A topic that isn't in the list, or a doodle or colour this
+  // page doesn't know, gets the general doodle on neutral.
   function cover(kind, topic) {
-    const covers = window.NAMI_COVERS || {};
-    const key = Object.prototype.hasOwnProperty.call(covers, topic) ? topic : "saving";
-    const node = el("div", { class: kind + " cover topic-" + key });
-    node.innerHTML = covers[key] || "";
+    const t = topicById(topic);
+    const node = el("div", { class: kind + " cover tint-" + (t ? t.tint : "neutral") });
+    node.innerHTML = doodleSVG(t ? t.doodle : "");
     return node;
   }
 
@@ -240,7 +329,7 @@
       icon(64),
       el("div", {}, [
         el("h2", { text: CTA.heading }),
-        el("p", { text: (CTA.topics || {})[topic] || CTA.home }),
+        el("p", { text: (has(CTA.topics, topic) && CTA.topics[topic]) || CTA.home }),
         el("a", { class: "get-nami-btn", href: CTA.store, "data-cta": "card", text: CTA.button }),
         el("p", { class: "get-nami-fine", text: CTA.fine }),
       ]),
@@ -324,8 +413,8 @@
       })
     );
     body.append(foot);
-    const card = ctaNode("card", article.topic);
-    if (card) body.append(card);
+    const ctaCard = ctaNode("card", article.topic);
+    if (ctaCard) body.append(ctaCard);
     root.append(body);
 
     const related = relatedTo(article, all || []);
@@ -359,16 +448,14 @@
   function listNode(all) {
     const root = el("div", { class: "library" });
     const listed = all.filter((a) => a.listed !== false);
-    for (const topic of TOPIC_ORDER) {
-      const inTopic = listed.filter((a) => a.topic === topic);
-      if (!inTopic.length) continue;
-      root.append(
-        el("section", { class: "library-group" }, [
-          el("h2", { text: TOPICS[topic] }),
-          el("div", { class: "cards" }, inTopic.map(card)),
-        ])
-      );
+    const group = (title, items) =>
+      el("section", { class: "library-group" }, [el("h2", { text: title }), el("div", { class: "cards" }, items.map(card))]);
+    for (const topic of topicList) {
+      const inTopic = listed.filter((a) => a.topic === topic.id);
+      if (inTopic.length) root.append(group(topic.title, inTopic));
     }
+    const strays = listed.filter((a) => !topicById(a.topic));
+    if (strays.length) root.append(group(MORE_READS, strays));
     const explainers = all.filter((a) => a.listed === false);
     if (explainers.length) {
       const list = el("ul", { class: "explainers" });
@@ -392,7 +479,7 @@
     if (builtId) {
       let live;
       try {
-        live = await publishedArticles();
+        [live] = await Promise.all([publishedArticles(), loadTopics()]);
       } catch (_) {
         return; // The built copy stays.
       }
@@ -407,7 +494,9 @@
         );
         return;
       }
-      if (article.updated_at !== mount.dataset.updated) {
+      const built = mount.querySelector(".chips .chip:nth-child(2)");
+      const topicChanged = !built || built.textContent !== topicTitle(article.topic);
+      if (article.updated_at !== mount.dataset.updated || topicChanged) {
         document.title = article.title + " | Nami Articles";
         mount.replaceChildren(articleNode(article, live));
       }
@@ -420,7 +509,7 @@
     }
     let all;
     try {
-      all = await publishedArticles();
+      [all] = await Promise.all([publishedArticles(), loadTopics()]);
     } catch (error) {
       if (id) {
         mount.replaceChildren(
@@ -461,7 +550,12 @@
     }
   }
 
-  window.NamiReads = { markdown, hasFootnotes, articleNode, listNode, artURL, minutes, words, TOPICS, scene, MADE_ART };
+  window.NamiReads = {
+    markdown, hasFootnotes, articleNode, listNode, artURL, minutes, words, scene, MADE_ART,
+    TOPICS, TINTS, SEED_TOPICS, MORE_READS,
+    topics: () => topicList.slice(),
+    setTopics, loadTopics, topicById, topicTitle, topicScene, doodleSVG,
+  };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

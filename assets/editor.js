@@ -77,6 +77,8 @@
   let articles = [];
   let writers = []; // outside writers, such as GrokBot (Writers page)
   let notes = []; // their topic ideas and suggested rule changes
+  let topicRows = []; // public.read_topics, in order (the Topics screen)
+  let topicsLive = false; // false when the table couldn't be read (before its migration)
   let filter = "all";
   let model = null; // the article being edited
   let originalId = null; // its id in the database, or null when new
@@ -87,7 +89,7 @@
 
   function show(view) {
     shown = true;
-    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit", "viewWriters"])
+    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit", "viewWriters", "viewTopics"])
       $(id).hidden = id !== view;
     window.scrollTo(0, 0);
   }
@@ -321,6 +323,7 @@
     } else {
       articles = data;
     }
+    await loadTopics();
     await loadWriters();
     drawList();
   }
@@ -388,7 +391,7 @@
       if (a.status !== "published" && a.review_state) meta.append(pill(a.review_state));
       if (a.listed === false) meta.append(pill("explainer"));
       if (a.written_by) meta.append(span("By " + writerName(a.written_by)));
-      meta.append(span(window.NamiReads.TOPICS[a.topic] || ""), span("Edited " + ago(a.updated_at)));
+      meta.append(span(window.NamiReads.topicTitle(a.topic)), span("Edited " + ago(a.updated_at)));
       text.append(title, meta);
       button.append(img, text);
       button.onclick = () => openArticle(a.id);
@@ -426,7 +429,7 @@
       listed: true,
       title: "",
       dek: "",
-      topic: "pay_tax",
+      topic: (window.NamiReads.topics()[0] || {}).id || "pay_tax",
       art: null,
       sort_order: 1000,
       minutes: null,
@@ -447,6 +450,47 @@
     show("viewEdit");
     $("fTitle").focus();
   };
+
+  // ---------- topics ----------
+
+  const OLD_TOPICS = [
+    ["pay_tax", "Pay & tax"],
+    ["spending", "Spending"],
+    ["borrowing", "Borrowing"],
+    ["saving", "Saving"],
+  ];
+  const BUILT_IN = OLD_TOPICS.map((t) => t[0]);
+  const TOPIC_COLUMNS = "id,title,sort_order,doodle,tint,symbol,legacy_topic";
+
+  async function loadTopics() {
+    const { data, error } = await sb.from("read_topics").select(TOPIC_COLUMNS).order("sort_order", { ascending: true }).order("id", { ascending: true });
+    if (error || !Array.isArray(data) || !data.length) {
+      topicsLive = false;
+      topicRows = window.NamiReads.setTopics(window.NamiReads.SEED_TOPICS).map((t) => ({ ...t, symbol: "book", legacy_topic: null }));
+    } else {
+      topicsLive = true;
+      window.NamiReads.setTopics(data);
+      topicRows = data.map((t) => ({ ...t }));
+    }
+  }
+
+  // The article form's Topic choice, from the list; an article whose topic
+  // isn't in it still shows its own.
+  function fillTopics(current) {
+    const list = window.NamiReads.topics();
+    const select = $("fTopic");
+    const options = list.map((t) => new Option(t.title, t.id));
+    if (current && !list.some((t) => t.id === current)) options.push(new Option(current + " (not in the list)", current));
+    select.replaceChildren(...options);
+    select.value = current || (list[0] && list[0].id) || "";
+  }
+
+  // The painted scene for "Topic scene": the four old topics have their own,
+  // another topic uses the one it is filed under on older apps, else Reads.
+  function topicSceneName(topic) {
+    const row = topicRows.find((t) => t.id === topic) || window.NamiReads.topicById(topic);
+    return window.NamiReads.topicScene(topic, row && row.legacy_topic);
+  }
 
   // ---------- one article ----------
 
@@ -497,7 +541,7 @@
     $("fTitle").value = model.title || "";
     $("fDek").value = model.dek || "";
     $("fListed").value = String(model.listed !== false);
-    $("fTopic").value = model.topic || "pay_tax";
+    fillTopics(model.topic);
     $("fId").value = model.id || "";
     // Fixed from the first save, so links, history and the app's ticks all
     // keep pointing at the same article.
@@ -576,7 +620,7 @@
       img.loading = "lazy";
       img.src = isMadeArt(value)
         ? value.replace(/\.jpg$/, "-thumb.jpg")
-        : SITE + "/reads/art/" + (value || "topic-" + model.topic.replace(/_/g, "-")) + "-thumb.jpg";
+        : SITE + "/reads/art/" + (value || topicSceneName(model.topic)) + "-thumb.jpg";
       const span = document.createElement("span");
       span.textContent = label;
       b.append(img, span);
@@ -1333,6 +1377,309 @@
     }
     return changedAny;
   }
+
+  // ---------- the Topics screen ----------
+
+  const h = (tag, attrs, kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "text") node.textContent = v;
+      else if (k === "class") node.className = v;
+      else node.setAttribute(k, v);
+    }
+    for (const kid of [].concat(kids || [])) if (kid) node.append(kid);
+    return node;
+  };
+
+  const articlesIn = (id) => articles.filter((a) => a.topic === id).length;
+  const articleWord = (n) => n + (n === 1 ? " article" : " articles");
+
+  // A topic's key from its name: lower case words joined by underscores,
+  // within 30 letters, starting with a letter, and not one already used.
+  function topicKey(name) {
+    let base = String(name || "")
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    if (!base) return "";
+    if (!/^[a-z]/.test(base)) base = "topic_" + base;
+    const fit = (text) => text.slice(0, 30).replace(/_+$/g, "");
+    const taken = new Set(topicRows.map((t) => t.id));
+    let key = fit(base);
+    for (let n = 2; taken.has(key); n++) key = fit(base.slice(0, 30 - String("_" + n).length)) + "_" + n;
+    return key;
+  }
+
+  function topicsMessage(kind, text) {
+    setError("topicsError", kind === "error" ? text : "");
+    $("topicsOk").textContent = kind === "ok" ? text : "";
+    $("topicsOk").hidden = kind !== "ok";
+    if (!topicsLive) {
+      setError("topicsError", "Topics can't be changed yet: the topics list isn't set up on the server. The ones below are the standard six.");
+    }
+  }
+
+  function coverBox(doodle, tint) {
+    const box = h("div", { class: "cover tint-" + tint });
+    box.innerHTML = window.NamiReads.doodleSVG(doodle);
+    return box;
+  }
+
+  function drawTopics(openId) {
+    const list = $("topicList");
+    list.replaceChildren();
+    topicRows.forEach((t, index) => {
+      const count = articlesIn(t.id);
+      const up = h("button", { class: "ed-btn ed-icon", type: "button", "aria-label": "Move " + t.title + " up", text: "↑" });
+      const down = h("button", { class: "ed-btn ed-icon", type: "button", "aria-label": "Move " + t.title + " down", text: "↓" });
+      const edit = h("button", { class: "ed-btn small", type: "button", text: "Edit", "aria-expanded": String(openId === t.id) });
+      up.disabled = index === 0 || !topicsLive;
+      down.disabled = index === topicRows.length - 1 || !topicsLive;
+      edit.disabled = !topicsLive;
+      up.onclick = () => moveTopic(index, -1);
+      down.onclick = () => moveTopic(index, 1);
+      const li = h("li");
+      li.append(
+        h("div", { class: "ed-topic-row" }, [
+          coverBox(t.doodle, t.tint),
+          h("div", { class: "ed-topic-name" }, [h("strong", { text: t.title }), h("small", { text: articleWord(count) })]),
+          h("div", { class: "ed-topic-actions" }, [up, down, edit]),
+        ])
+      );
+      const holder = h("div");
+      li.append(holder);
+      edit.onclick = () => {
+        if (holder.firstChild) return holder.replaceChildren();
+        holder.replaceChildren(topicForm(t, holder));
+        holder.querySelector("input").focus();
+      };
+      list.append(li);
+      if (openId === t.id) edit.click();
+    });
+  }
+
+  // One form for a new topic and for editing one. t is the row (or a blank).
+  function topicForm(row, holder) {
+    const isNew = !row;
+    const builtIn = !isNew && BUILT_IN.includes(row.id);
+    const st = isNew
+      ? { title: "", doodle: "coverSave", tint: "teal", legacy: "saving" }
+      : { title: row.title, doodle: row.doodle, tint: row.tint, legacy: row.legacy_topic || "saving" };
+    const box = h("div", { class: isNew ? "" : "ed-topic-edit" });
+    const message = h("div", { hidden: "" });
+    const showMessage = (kind, text) => {
+      message.className = kind === "ok" ? "ed-ok" : "ed-error";
+      message.textContent = text;
+      message.hidden = !text;
+    };
+
+    const name = h("input", { class: "ed-input", maxlength: "24", placeholder: "Credit", autocomplete: "off", value: st.title });
+    const keyLine = h("small");
+    const nameField = h("label", { class: "ed-field" }, [h("span", { text: "Name" }), name]);
+    const drawKey = () => {
+      keyLine.replaceChildren();
+      if (isNew) {
+        const key = topicKey(name.value);
+        keyLine.append(key ? "Its key will be " : "The key is made from the name. ", key ? h("span", { class: "ed-key", text: key }) : "", key ? ". It can't change later." : "");
+      } else {
+        keyLine.append("Key ", h("span", { class: "ed-key", text: row.id }), ". The key stays the same when you rename.");
+      }
+    };
+    nameField.append(keyLine);
+    name.oninput = () => {
+      st.title = name.value;
+      drawKey();
+    };
+    drawKey();
+    box.append(nameField);
+
+    // doodles
+    const doodleGrid = h("div", { class: "ed-doodles", role: "group", "aria-label": "Doodle" });
+    const swatches = h("div", { class: "ed-swatches", role: "group", "aria-label": "Colour" });
+    const drawDoodles = () => {
+      doodleGrid.replaceChildren();
+      for (const [key, label] of window.NAMI_DOODLES.list) {
+        const b = h("button", { class: "ed-doodle", type: "button", "aria-pressed": String(st.doodle === key) }, [coverBox(key, st.tint), h("span", { text: label })]);
+        b.onclick = () => {
+          st.doodle = key;
+          drawDoodles();
+        };
+        doodleGrid.append(b);
+      }
+    };
+    const drawSwatches = () => {
+      swatches.replaceChildren();
+      for (const [key, label] of window.NamiReads.TINTS) {
+        const b = h("button", { class: "ed-swatch tint-" + key, type: "button", "aria-pressed": String(st.tint === key), "aria-label": label }, [h("i"), h("span", { text: label })]);
+        b.onclick = () => {
+          st.tint = key;
+          drawSwatches();
+          drawDoodles();
+        };
+        swatches.append(b);
+      }
+    };
+    drawDoodles();
+    drawSwatches();
+    box.append(
+      h("div", { class: "ed-field" }, [h("span", { text: "Doodle" }), doodleGrid, h("small", { text: "The drawing on this topic's cards and article headers." })]),
+      h("div", { class: "ed-field" }, [h("span", { text: "Colour" }), swatches])
+    );
+
+    // older apps
+    let legacy = null;
+    if (!builtIn) {
+      legacy = h("select", { class: "ed-select" }, OLD_TOPICS.map(([v, l]) => h("option", { value: v, text: l })));
+      legacy.value = st.legacy;
+      legacy.onchange = () => (st.legacy = legacy.value);
+      box.append(
+        h("label", { class: "ed-field" }, [
+          h("span", { text: "On older versions of the app, show under" }),
+          legacy,
+          h("small", { text: "Nami 2.3.2 and earlier only know Pay & tax, Spending, Borrowing and Saving, so they show this topic's articles there." }),
+        ])
+      );
+    }
+
+    const save = h("button", { class: "ed-btn primary", type: "button", text: isNew ? "Add topic" : "Save changes" });
+    const cancel = h("button", { class: "ed-btn", type: "button", text: isNew ? "Cancel" : "Close" });
+    const actions = h("div", { class: "ed-form-actions" }, [save, cancel]);
+    let remove = null;
+    if (!isNew && !builtIn) {
+      remove = h("button", { class: "ed-btn danger", type: "button", text: "Delete topic" });
+      actions.append(h("span", { class: "ed-spacer" }), remove);
+    }
+    box.append(message, actions);
+    if (!isNew && builtIn) box.append(h("p", { class: "ed-hint", style: "margin:10px 0 0", text: "This is one of the four topics every version of the app knows, so it can be renamed and redrawn but not deleted." }));
+    if (remove) box.append(h("p", { class: "ed-hint", style: "margin:10px 0 0", text: "A topic can only be deleted once no article uses it." }));
+
+    const busyOn = (on) => [save, cancel, remove].forEach((b) => b && (b.disabled = on));
+    cancel.onclick = () => {
+      if (isNew) $("newTopicCard").hidden = true;
+      else holder.replaceChildren();
+    };
+
+    save.onclick = async () => {
+      const title = st.title.trim();
+      if (!title) return showMessage("error", "Give the topic a name.");
+      if (title.length > 24) return showMessage("error", "Keep the name to 24 letters or fewer.");
+      showMessage("", "");
+      busyOn(true);
+      save.textContent = "Saving…";
+      try {
+        if (isNew) {
+          const key = topicKey(title);
+          if (!key) return showMessage("error", "Use some letters or numbers in the name.");
+          const sort = topicRows.reduce((m, t) => Math.max(m, t.sort_order), 0) + 10;
+          const fresh = { id: key, title, sort_order: sort, doodle: st.doodle, tint: st.tint, symbol: "book", legacy_topic: st.legacy };
+          const { error } = await sb.from("read_topics").insert(fresh);
+          if (error) return showMessage("error", topicError(error));
+          topicRows.push(fresh);
+          afterTopicsChange();
+          $("newTopicCard").hidden = true;
+          topicsMessage("ok", title + " is added. It shows once an article uses it.");
+          drawTopics();
+        } else {
+          const patch = { title, doodle: st.doodle, tint: st.tint };
+          if (!builtIn) patch.legacy_topic = st.legacy;
+          const { error } = await sb.from("read_topics").update(patch).eq("id", row.id);
+          if (error) return showMessage("error", topicError(error));
+          Object.assign(row, patch);
+          afterTopicsChange();
+          topicsMessage("ok", "Saved " + title + ".");
+          drawTopics(row.id);
+        }
+      } finally {
+        if (save.isConnected) {
+          busyOn(false);
+          save.textContent = isNew ? "Add topic" : "Save changes";
+        }
+      }
+    };
+
+    if (remove) {
+      remove.onclick = async () => {
+        const count = articlesIn(row.id);
+        if (count > 0) return showMessage("error", "Move its " + articleWord(count) + " to another topic first.");
+        if (!(await ask("Delete " + row.title + "?", "The topic goes from the site and the app. No article is using it.", "Delete"))) return;
+        busyOn(true);
+        remove.textContent = "Deleting…";
+        const { error } = await sb.from("read_topics").delete().eq("id", row.id);
+        if (error) {
+          busyOn(false);
+          remove.textContent = "Delete topic";
+          return showMessage("error", error.code === "23503" ? "Move its " + articleWord(articlesIn(row.id)) + " to another topic first." : topicError(error));
+        }
+        topicRows = topicRows.filter((t) => t.id !== row.id);
+        afterTopicsChange();
+        topicsMessage("ok", "Deleted " + row.title + ".");
+        drawTopics();
+      };
+    }
+    return box;
+  }
+
+  function topicError(error) {
+    if (error.code === "23505") return "There's already a topic with that key. Try a different name.";
+    if (error.code === "23514") return "Something in the form isn't allowed. Check the name and the older-apps choice.";
+    if (error.code === "23503") return "Move its articles to another topic first.";
+    return plain(error);
+  }
+
+  // The article form and the list use the new names and order.
+  function afterTopicsChange() {
+    window.NamiReads.setTopics(topicRows);
+  }
+
+  // Reorder: swap, number every topic 10, 20, 30 and save them in one go.
+  async function moveTopic(index, by) {
+    const other = index + by;
+    if (other < 0 || other >= topicRows.length) return;
+    const before = topicRows.map((t) => ({ ...t }));
+    const next = topicRows.map((t) => ({ ...t }));
+    [next[index], next[other]] = [next[other], next[index]];
+    next.forEach((t, i) => (t.sort_order = (i + 1) * 10));
+    $("topicList").querySelectorAll("button").forEach((b) => (b.disabled = true));
+    topicsMessage("", "");
+    const { error } = await sb.from("read_topics").upsert(
+      next.map((t) => ({ id: t.id, title: t.title, sort_order: t.sort_order, doodle: t.doodle, tint: t.tint, symbol: t.symbol || "book", legacy_topic: t.legacy_topic || null })),
+      { onConflict: "id" }
+    );
+    if (error) {
+      topicRows = before;
+      topicsMessage("error", "Couldn't save the new order. " + topicError(error));
+    } else {
+      topicRows = next;
+      afterTopicsChange();
+      topicsMessage("ok", "Order saved.");
+    }
+    drawTopics();
+  }
+
+  $("openTopics").onclick = async () => {
+    await loadTopics();
+    topicsMessage("", "");
+    $("newTopicCard").hidden = true;
+    $("addTopicOpen").disabled = !topicsLive;
+    drawTopics();
+    show("viewTopics");
+  };
+  $("topicsBack").onclick = () => {
+    drawList();
+    show("viewHome");
+  };
+  $("addTopicOpen").onclick = () => {
+    const holder = $("newTopicForm");
+    holder.replaceChildren(topicForm(null, holder));
+    $("newTopicCard").hidden = false;
+    topicsMessage("", "");
+    holder.querySelector("input").focus();
+    $("newTopicCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // ---------- writers ----------
 

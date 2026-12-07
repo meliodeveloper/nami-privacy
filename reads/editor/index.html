@@ -94,6 +94,7 @@ permalink: /reads/editor/
     <h1 style="font-family:var(--serif);font-size:2rem;flex:0 1 auto">Articles</h1>
     <span class="ed-spacer"></span>
     <a class="ed-btn small" href="{{ '/reads/' | relative_url }}" target="_blank" rel="noopener">View the site</a>
+    <button class="ed-btn small" id="openTopics">Topics</button>
     <button class="ed-btn small" id="openWriters">Writers<span id="writersCount"></span></button>
     <button class="ed-btn primary" id="newArticle">New article</button>
   </div>
@@ -148,12 +149,7 @@ permalink: /reads/editor/
             </select>
           </label>
           <label class="ed-field"><span>Topic</span>
-            <select class="ed-select" id="fTopic">
-              <option value="pay_tax">Pay &amp; tax</option>
-              <option value="spending">Spending</option>
-              <option value="borrowing">Borrowing</option>
-              <option value="saving">Saving</option>
-            </select>
+            <select class="ed-select" id="fTopic"></select>
           </label>
         </div>
         <label class="ed-field"><span>Address</span><input class="ed-input" id="fId" maxlength="60" placeholder="personal-allowance" />
@@ -230,6 +226,25 @@ permalink: /reads/editor/
       <div class="ed-preview-label">Preview, as on the site</div>
       <div id="preview"></div>
     </div>
+  </div>
+</div>
+
+<!-- Topics: the groups Reads sit in, on the site and in the app -->
+<div class="ed-page" id="viewTopics" hidden style="max-width:820px">
+  <div class="ed-head" style="margin-bottom:16px">
+    <button class="ed-btn small" id="topicsBack">&lsaquo; All articles</button>
+    <h1 style="font-family:var(--serif);font-size:2rem;flex:0 1 auto">Topics</h1>
+  </div>
+  <div class="ed-card">
+    <p class="ed-hint" style="margin-top:0">Topics group your articles on the site and in the app. Add one, rename one, or move them up and down to change the order. Changes reach the app within about an hour.</p>
+    <div id="topicsError" class="ed-error" hidden></div>
+    <div id="topicsOk" class="ed-ok" hidden></div>
+    <ul class="ed-topics" id="topicList"></ul>
+    <button class="ed-btn primary" type="button" id="addTopicOpen">Add a topic</button>
+  </div>
+  <div class="ed-card" id="newTopicCard" hidden>
+    <h2>Add a topic</h2>
+    <div id="newTopicForm"></div>
   </div>
 </div>
 

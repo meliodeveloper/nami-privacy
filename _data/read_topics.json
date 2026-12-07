@@ -1,0 +1,41 @@
+{
+ "fallback_svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f y\" d=\"M28 56h28v40h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M28 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M25 40h34v6h-34Z\"/><path class=\"f y\" d=\"M66 82h28v14h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M66 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M63 40h34v6h-34Z\"/><path class=\"f y\" d=\"M104 68h28v28h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M104 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M101 40h34v6h-34Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M14 96h132\"/></svg>",
+ "topics": [
+  {
+   "id": "pay_tax",
+   "title": "Pay & tax",
+   "tint": "periwinkle",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f w\" d=\"M16 20h60v76h-60Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M16 20h60v76h-60Z\"/><path class=\"f b\" d=\"M16 20h60v14h-60Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M16 20h60v14h-60Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M26 46h30M26 54h22\"/><path class=\"f y\" d=\"M26 64h40v8h-40Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M26 64h40v8h-40Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M34 24q-3-2.5-5.5 0t0 4.5v4.5h-3.5M25.5 29h6M25.5 33h9\"/><path class=\"f c\" d=\"M55 88a11 11 0 1 0 22 0a11 11 0 1 0 -22 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M55 88a11 11 0 1 0 22 0a11 11 0 1 0 -22 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M61 93l10-10\"/><path pathLength=\"1\" class=\"ln \" d=\"M60.2 84a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M68.2 92a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0\"/><path class=\"f y\" d=\"M90 94a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M90 94a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path class=\"f y\" d=\"M90 87a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M90 87a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path class=\"f y\" d=\"M90 80a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M90 80a12 4 0 1 0 24 0a12 4 0 1 0 -24 0\"/><path class=\"f b\" d=\"M106 42a22 22 0 1 0 44 0a22 22 0 1 0 -44 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M106 42a22 22 0 1 0 44 0a22 22 0 1 0 -44 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M112 42a16 16 0 1 0 32 0a16 16 0 1 0 -32 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M128 42V30\"/><g class=\"spin\" style=\"transform-box:view-box;transform-origin:128px 42px\"><path pathLength=\"1\" class=\"ln \" d=\"M128 42h11\"/></g></svg>"
+  },
+  {
+   "id": "spending",
+   "title": "Spending",
+   "tint": "sage",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f w\" d=\"M20 26h74v66h-74Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M20 26h74v66h-74Z\"/><path class=\"f c\" d=\"M20 26h74v14h-74Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M20 26h74v14h-74Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M38 20v12M76 20v12M20 56h74M20 74h74M44 40v52M70 40v52\"/><path class=\"f y\" d=\"M74 64a8 8 0 1 0 16 0a8 8 0 1 0 -16 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M74 64a8 8 0 1 0 16 0a8 8 0 1 0 -16 0\"/><path class=\"f b\" d=\"M90 62a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M90 62a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M124 76l18 18\"/></svg>"
+  },
+  {
+   "id": "borrowing",
+   "title": "Borrowing",
+   "tint": "peach",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f c\" d=\"M18 34h78v50h-78Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M18 34h78v50h-78Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M18 48h78M54 72h30\"/><path class=\"f y\" d=\"M28 60h16v12h-16Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M28 60h16v12h-16Z\"/><path class=\"f y\" d=\"M108 42h10v46h-10Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M108 42h10v46h-10Z\"/><path class=\"f y\" d=\"M122 56h10v32h-10Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M122 56h10v32h-10Z\"/><path class=\"f y\" d=\"M136 70h10v18h-10Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M136 70h10v18h-10Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M102 88h50\"/><path class=\"ln dash\" d=\"M106 32L150 62\"/><g class=\"bob\" style=\"transform-box:view-box;transform-origin:150px 30px\"><path pathLength=\"1\" class=\"ln \" d=\"M150 23v14M143 30h14\"/></g></svg>"
+  },
+  {
+   "id": "credit",
+   "title": "Credit",
+   "tint": "teal",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f c\" d=\"M30 86A50 50 0 0 1 55 42.7L65 60A30 30 0 0 0 50 86Z\"/><path class=\"f y\" d=\"M55 42.7A50 50 0 0 1 105 42.7L95 60A30 30 0 0 0 65 60Z\"/><path class=\"f b\" d=\"M105 42.7A50 50 0 0 1 130 86L110 86A30 30 0 0 0 95 60Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M30 86A50 50 0 0 1 130 86M50 86A30 30 0 0 1 110 86M30 86h20M110 86h20M55 42.7L65 60M105 42.7L95 60\"/><path pathLength=\"1\" class=\"ln \" d=\"M16 96h128\"/><g class=\"sway\" style=\"transform-box:view-box;transform-origin:80px 86px\"><path pathLength=\"1\" class=\"ln \" d=\"M80 86L106 60\"/></g><path class=\"f w\" d=\"M75 86a5 5 0 1 0 10 0a5 5 0 1 0 -10 0\"/><path pathLength=\"1\" class=\"ln \" d=\"M75 86a5 5 0 1 0 10 0a5 5 0 1 0 -10 0\"/><g class=\"bob\" style=\"transform-box:view-box;transform-origin:138px 26px\"><path pathLength=\"1\" class=\"ln \" d=\"M138 19v14M131 26h14\"/></g></svg>"
+  },
+  {
+   "id": "saving",
+   "title": "Saving",
+   "tint": "lilac",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 160 110\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f y\" d=\"M28 56h28v40h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M28 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M25 40h34v6h-34Z\"/><path class=\"f y\" d=\"M66 82h28v14h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M66 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M63 40h34v6h-34Z\"/><path class=\"f y\" d=\"M104 68h28v28h-28Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M104 46v50h28V46\"/><path pathLength=\"1\" class=\"ln \" d=\"M101 40h34v6h-34Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M14 96h132\"/></svg>"
+  },
+  {
+   "id": "investing",
+   "title": "Investing",
+   "tint": "sage",
+   "svg": "<svg class=\"dd\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><path class=\"f b\" d=\"M16 40h7v14h-7ZM28 34h7v20h-7ZM40 26h7v28h-7Z\"/><path pathLength=\"1\" class=\"ln \" d=\"M10 8v46h46\"/><path pathLength=\"1\" class=\"ln \" d=\"M14 42l10-10 8 6 16-16\"/><path pathLength=\"1\" class=\"ln \" d=\"M42 22h6v6\"/></svg>"
+  }
+ ]
+}
