@@ -89,7 +89,7 @@
 
 <div id="reads-root">
   <div class="list-only">
-    <div class="hero cover topic-saving">{% include cover.html topic="saving" %}</div>
+    {% include cover.html topic="saving" class="hero" %}
     <header class="page-head">
       <h1>Nami Articles</h1>
       <p>Short, plain articles about pay, tax, spending, borrowing and saving in the UK.</p>
@@ -99,27 +99,19 @@
     <div id="library-root">
       {%- comment -%} The copy the site was built with, shown until the live list arrives (or if it can't). {%- endcomment -%}
       <div class="library">
-      {%- assign topics = "pay_tax,spending,borrowing,saving" | split: "," -%}
+      {%- assign topics = site.data.read_topics.topics -%}
+      {%- assign known_ids = topics | map: "id" -%}
       {%- for topic in topics %}
-      {%- assign in_topic = listed | where: "topic", topic -%}
+      {%- assign in_topic = listed | where: "topic", topic.id -%}
       {%- if in_topic.size > 0 %}
-        <section class="library-group" id="{{ topic }}">
-          <h2>{{ in_topic.first.topic_label | escape }}</h2>
-          <div class="cards">
-          {%- for r in in_topic %}
-            <a class="card" href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">
-              <div class="card-art cover topic-{{ r.topic }}">{% include cover.html topic=r.topic %}</div>
-              <div class="card-body">
-                <div class="chips"><span class="chip">{{ r.topic_label | escape }}</span><span class="chip">{{ r.minutes }} min read</span></div>
-                <h3>{{ r.title | escape }}</h3>
-                <p>{{ r.dek | escape }}</p>
-              </div>
-            </a>
-          {%- endfor %}
-          </div>
-        </section>
+        {%- include library-group.html group_id=topic.id group_title=topic.title items=in_topic %}
       {%- endif %}
       {%- endfor %}
+      {%- assign more = "" | split: "" -%}
+      {%- for r in listed %}{% unless known_ids contains r.topic %}{% assign more = more | push: r %}{% endunless %}{% endfor %}
+      {%- if more.size > 0 %}
+        {%- include library-group.html group_id="more" group_title="More reads" items=more %}
+      {%- endif %}
       {%- if explainers.size > 0 %}
         <section class="library-group" id="explained">
           <h2>Words explained</h2>

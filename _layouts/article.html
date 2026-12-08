@@ -31,7 +31,7 @@
 
 <div id="reads-root" data-id="{{ page.article_id }}" data-updated="{{ page.updated_at }}">
   <article class="read">
-    <div class="hero cover topic-{{ page.topic }}">{% include cover.html topic=page.topic %}</div>
+    {% include cover.html topic=page.topic class="hero" %}
     <header class="read-head">
       <nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="{{ '/' | relative_url }}">‹ All articles</a></nav>
       <div class="chips">
@@ -86,7 +86,7 @@
       <div class="cards">
         {%- for r in page.related %}
         <a class="card" href="{{ '/reads/' | append: r.article_id | append: '/' | relative_url }}">
-          <div class="card-art cover topic-{{ r.topic }}">{% include cover.html topic=r.topic %}</div>
+          {% include cover.html topic=r.topic class="card-art" %}
           <div class="card-body">
             <div class="chips"><span class="chip">{{ r.topic_label | escape }}</span><span class="chip">{% if r.listed %}{{ r.minutes }} min read{% else %}Explainer{% endif %}</span></div>
             <h3>{{ r.title | escape }}</h3>

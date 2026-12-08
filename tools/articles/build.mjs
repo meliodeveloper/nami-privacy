@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import vm from "node:vm";
 import { marked } from "marked";
 
 const require = createRequire(import.meta.url);
@@ -45,7 +46,75 @@ const OUT = path.join(repo, "_articles");
 // Folders under /reads/ that an article address must never take.
 const RESERVED = new Set(["art", "editor", "img", "index", "index.json", "write"]);
 
-const TOPICS = { pay_tax: "Pay & tax", spending: "Spending", borrowing: "Borrowing", saving: "Saving" };
+// The topics (public.read_topics, edited on the editor's Topics screen). The
+// six below are the fallback if the table can't be read, for instance
+// before its migration has run.
+const SEED_TOPICS = [
+  { id: "pay_tax", title: "Pay & tax", sort_order: 10, doodle: "coverPay", tint: "periwinkle" },
+  { id: "spending", title: "Spending", sort_order: 20, doodle: "coverSpend", tint: "sage" },
+  { id: "borrowing", title: "Borrowing", sort_order: 30, doodle: "coverBorrow", tint: "peach" },
+  { id: "credit", title: "Credit", sort_order: 40, doodle: "coverCredit", tint: "teal" },
+  { id: "saving", title: "Saving", sort_order: 50, doodle: "coverSave", tint: "lilac" },
+  { id: "investing", title: "Investing", sort_order: 60, doodle: "iChart", tint: "sage" },
+];
+const TINTS = ["periwinkle", "sage", "peach", "lilac", "rose", "teal", "neutral"];
+const TOPICS = {}; // id -> title, filled by loadTopics()
+
+// The doodle drawings (assets/covers.js, generated from the app's library).
+const DOODLES = (() => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(repo, "assets/covers.js"), "utf8"), sandbox);
+  return sandbox.window.NAMI_DOODLES;
+})();
+
+// A topic's own drawing from the editor (read_topics.doodle_art), checked
+// and drawn by the same converter as the app and the editor
+// (assets/doodle-json.js, a copy of Clarity-Finance-Swift
+// supabase/functions/_shared/doodle_json.js).
+const DOODLE_JSON = (() => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(repo, "assets/doodle-json.js"), "utf8"), sandbox);
+  return sandbox.window.NamiDoodleJSON;
+})();
+
+// The topic's drawing when it has one that passes the app's check, else its
+// built-in doodle, else the general one.
+function topicSVG(t) {
+  if (t.doodle_art && DOODLE_JSON.validate(t.doodle_art).ok) return DOODLE_JSON.toSVG(t.doodle_art);
+  return DOODLES.svg[t.doodle] || DOODLES.svg[DOODLES.fallback];
+}
+
+async function topicRows(columns) {
+  const response = await fetch(SUPABASE_URL + "/rest/v1/read_topics?select=" + columns + "&order=sort_order.asc,id.asc", {
+    headers: { apikey: PUBLISHABLE_KEY, Accept: "application/json" },
+  });
+  return response.ok ? response.json() : null;
+}
+
+async function loadTopics() {
+  let rows = null;
+  try {
+    // doodle_art arrived with 20261208000000_read_topic_doodle_art; before
+    // that migration has run, the same list without it.
+    rows = (await topicRows("id,title,sort_order,doodle,tint,doodle_art")) ?? (await topicRows("id,title,sort_order,doodle,tint"));
+  } catch (_) {}
+  if (!Array.isArray(rows) || !rows.length) rows = SEED_TOPICS;
+  const topics = rows
+    .filter((t) => t && /^[a-z][a-z0-9_]*$/.test(t.id || "") && t.title)
+    .sort((a, b) => (a.sort_order ?? 1000) - (b.sort_order ?? 1000) || (a.id < b.id ? -1 : 1))
+    .map((t) => ({
+      id: t.id,
+      title: String(t.title),
+      tint: TINTS.includes(t.tint) ? t.tint : "neutral",
+      svg: topicSVG(t),
+    }));
+  for (const key of Object.keys(TOPICS)) delete TOPICS[key];
+  for (const t of topics) TOPICS[t.id] = t.title;
+  return topics;
+}
+
+// A topic that is not in the list is "More reads".
+const topicLabel = (id) => TOPICS[id] || "More reads";
 
 async function published() {
   const url =
@@ -274,7 +343,7 @@ function page(article, all, knownIds) {
     description: SEO.description(article),
     canonical,
     topic: article.topic,
-    topic_label: TOPICS[article.topic] || article.topic,
+    topic_label: topicLabel(article.topic),
     listed: article.listed !== false,
     order: article.sort_order ?? 1000,
     minutes: minutes(article),
@@ -300,7 +369,7 @@ function page(article, all, knownIds) {
       dek: r.dek || "",
       thumb: artURL(r, false),
       topic: r.topic,
-      topic_label: TOPICS[r.topic] || r.topic,
+      topic_label: topicLabel(r.topic),
       minutes: minutes(r),
       listed: r.listed !== false,
     })),
@@ -313,6 +382,14 @@ function page(article, all, knownIds) {
 // ---------- writing ----------
 
 async function main() {
+  // The topics: names for the pages, and _data/read_topics.json for the
+  // layouts (the list's groups and each cover's doodle and colour).
+  const topics = await loadTopics();
+  const topicsFile = path.join(repo, "_data/read_topics.json");
+  const topicsText = JSON.stringify({ fallback_svg: DOODLES.svg[DOODLES.fallback], topics }, null, 1) + "\n";
+  const topicsBefore = fs.existsSync(topicsFile) ? fs.readFileSync(topicsFile, "utf8") : null;
+  if (topicsBefore !== topicsText) fs.writeFileSync(topicsFile, topicsText);
+  if (process.argv.includes("--topics-only")) return console.log(`${topics.length} topics written.`);
   const all = (await published()).filter((a) => {
     const ok = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.id || "") && !RESERVED.has(a.id) && a.title;
     if (!ok) console.warn("Skipped an article with an unusable address: " + JSON.stringify(a.id));

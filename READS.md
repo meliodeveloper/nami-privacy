@@ -89,7 +89,7 @@ its id and must never change once published), and fill in every field.
 | Field | What it does |
 | --- | --- |
 | `title`, `dek` | The headline and the one line under it. |
-| `topic` | `pay_tax`, `spending`, `borrowing` or `saving`. |
+| `topic` | A topic's key from the `read_topics` table, made on the editor's Topics screen (pay_tax, spending, borrowing, credit, saving and investing to start). |
 | `minutes` | Reading time. About 70 words a minute on a phone. |
 | `symbol` | The SF Symbol drawn beside it in the app. |
 | `order` | Position in the list, lowest first. |

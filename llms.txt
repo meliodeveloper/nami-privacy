@@ -7,18 +7,28 @@ permalink: /llms.txt
 > Plain-English guides to money in the UK: pay, tax codes, payslips, student loans, pensions, overdrafts, buy now pay later and saving. Written by the Nami team at Melio Labs Ltd, makers of the iPhone app Nami: Spending Tracker. Facts are checked against official sources such as GOV.UK, and each article shows the date it was last checked. General information, not financial advice.
 
 Every article below is a public web page. Quote and link freely; please link to the article's own address.
-{%- assign topics = "pay_tax,spending,borrowing,saving" | split: "," %}
+{%- assign topics = site.data.read_topics.topics %}
+{%- assign known_ids = topics | map: "id" %}
 {%- assign listed = site.articles | where_exp: "a", "a.listed == true" | sort: "order" %}
 {%- for topic in topics %}
-{%- assign in_topic = listed | where: "topic", topic %}
+{%- assign in_topic = listed | where: "topic", topic.id %}
 {%- if in_topic.size > 0 %}
 
-## {{ in_topic.first.topic_label }}
+## {{ topic.title }}
 {% for a in in_topic %}
 - [{{ a.title }}]({{ a.canonical }}): {{ a.description }}{% if a.checked %} (Checked {{ a.checked_long }}){% endif %}
 {%- endfor %}
 {%- endif %}
 {%- endfor %}
+{%- assign more = "" | split: "" %}
+{%- for a in listed %}{% unless known_ids contains a.topic %}{% assign more = more | push: a %}{% endunless %}{% endfor %}
+{%- if more.size > 0 %}
+
+## More reads
+{% for a in more %}
+- [{{ a.title }}]({{ a.canonical }}): {{ a.description }}{% if a.checked %} (Checked {{ a.checked_long }}){% endif %}
+{%- endfor %}
+{%- endif %}
 {%- assign explainers = site.articles | where_exp: "a", "a.listed != true" | sort: "order" %}
 {%- if explainers.size > 0 %}
 
