@@ -295,7 +295,7 @@
       number 16136624). Melio Labs Ltd is the controller of your personal data under UK
       data protection law, and you can reach us at the address at the foot of this page.
     </p>
-    <p class="stamp">Last updated: 30 December 2026</p>
+    <p class="stamp">Last updated: 2 January 2027</p>
   </section>
 
   <section class="ai-callout">
@@ -362,6 +362,13 @@
         Once you have signed in, it is the only identifier our analytics and our subscription
         provider know your account by. Before you sign in, each of them uses a random
         identifier of its own, which is joined to your account identifier when you sign in.</li>
+      <li>
+        <strong>How you heard about Nami, if you tell us:</strong> setting up has one optional
+        question with a list to choose from, and you can skip it. Your answer is stored with
+        your account. It goes to PostHog with your account identifier only if you share usage
+        analytics; otherwise it is only ever counted in a total, and a choice with fewer than
+        five answers is left out of the totals.
+      </li>
       <li>
         <strong>Your name, in two cases only:</strong> if you sign in with Google, the name and
         profile picture on your Google account are stored with your account. If you upload a
@@ -594,6 +601,8 @@
       <li>
         <strong>With your consent:</strong> sending your data for AI processing. You can
         withdraw it at any time, as described in <a href="#ai-processing">AI Processing</a>.
+        Product analytics under the opaque account identifier, which you can turn off at any
+        time in <strong>Profile, Privacy &amp; data, Share usage analytics</strong>.
         Comparing your months with other people's has its own agreement, asked for on its own.
         You can stop at any time from <strong>Profile, Privacy &amp; data, Compare my
         months</strong>, which deletes what you shared.
@@ -610,8 +619,8 @@
       </li>
       <li>
         <strong>Our legitimate interest in keeping Nami working and improving it:</strong>
-        product analytics under the opaque account identifier, the shared merchant book and
-        merchant logos, and keeping the service secure. None of these identify you by name.
+        daily totals of accounts, the shared merchant book and merchant logos, and keeping the
+        service secure. None of these identify you by name.
       </li>
     </ul>
   </section>
@@ -1042,10 +1051,22 @@
         location, such as your country and city. Nami does not send crash reports to PostHog,
         it does not record your screen, and it does not collect your device's advertising
         identifier. Near the end of setting up, Nami asks whether to share usage analytics, and sends
-        none until you say yes. You can change your answer at any time in Profile, Privacy
-        and data, Share usage analytics; while it is off, Nami sends no usage analytics from
-        that phone.
+        none until you say yes. Until you answer, Nami keeps a short note on your phone of up
+        to four steps, such as starting to set up and signing up, for up to 30 days. A yes
+        sends it, and a no deletes it. Your answer is saved with your account, so it follows
+        you to a new phone, and anyone else who signs in on your phone is asked for
+        themselves. You can change it at any time in Profile, Privacy and data, Share usage
+        analytics; while it is off, Nami sends no usage analytics about you. If you share,
+        our server also tells PostHog when a Nami Pro trial or subscription starts, renews, is
+        cancelled or ends, and whether the plan is monthly or yearly, never what you paid.
         <a href="https://posthog.com/privacy" target="_blank">PostHog Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Daily totals, for everyone:</strong> once a day our server counts accounts and
+        sends the totals to PostHog, for example how many accounts exist, how many used Nami
+        that month, how many have set a budget and how many are on Nami Pro. These are
+        numbers only. They cover every account, whether or not it shares usage analytics,
+        and carry no account identifier and nothing about any one person.
       </li>
     </ul>
   </section>
