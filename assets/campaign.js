@@ -20,7 +20,7 @@
   };
   // Nami's provider token (`pt`), the same in every App Store campaign link.
   // Public. Without it Apple counts nothing, so the link stays plain.
-  const PROVIDER_TOKEN = "";
+  const PROVIDER_TOKEN = "128625365";
   const STORE = "https://apps.apple.com/app/nami-spending-tracker/id6761417773";
   const WEBSITE = "https://nami.meliolabs.io/";
   const TAGS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
