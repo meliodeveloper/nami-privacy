@@ -309,6 +309,66 @@
     await load();
   }
 
+  // ---------- App Store downloads ----------
+
+  // Read by Nami's server with a key that is never on this page: here it is
+  // only said whether that works, and what to put right when it doesn't.
+  const STORE_NAMES = [
+    ["APPLE_REPORTS_KEY", "Everything in the file you downloaded. Open it in TextEdit and copy it all."],
+    ["APPLE_REPORTS_KEY_ID", "The Key ID, beside the key's name in App Store Connect."],
+    ["APPLE_REPORTS_ISSUER_ID", "The Issuer ID, above the list of keys."],
+    ["APPLE_VENDOR_NUMBER", "The number under your company's name, top left in Payments and Financial Reports."],
+  ];
+  const STORE_STATES = {
+    no_key: "Not connected yet. Connect it once and each day's downloads go to the dashboard by themselves.",
+    key_unreadable: "The key can't be read. Paste everything in the downloaded file into APPLE_REPORTS_KEY again, its first and last lines included.",
+    key_refused: "Apple didn't accept the key. Check that APPLE_REPORTS_KEY_ID and APPLE_REPORTS_ISSUER_ID belong to the key you pasted, and that it's still active.",
+    key_not_allowed: "Apple says this key can't read reports. Make a new one with Access set to Sales and Reports.",
+    wrong_vendor: "Apple doesn't know that vendor number. Check APPLE_VENDOR_NUMBER.",
+    report_changed: "Apple's report doesn't look the way Nami expects, so nothing was counted. Ask Claude to look at it.",
+    apple_unavailable: "Apple didn't answer. Nami tries again every hour.",
+  };
+
+  async function readStore() {
+    const since = new Date(Date.now() - 31 * 86400000).toISOString().slice(0, 10);
+    const [status, days] = await Promise.all([
+      sb.from("app_store_status").select("state, checked_at").maybeSingle(),
+      sb.from("app_store_days").select("day, first_downloads").gte("day", since).order("day", { ascending: false }),
+    ]);
+    if (status.error || days.error) return null;
+    return { state: status.data ? status.data.state : "no_key", at: status.data ? status.data.checked_at : "", days: days.data || [] };
+  }
+
+  function drawStore(store) {
+    $("mkStoreCard").hidden = !store;
+    if (!store) return;
+    const last = store.days[0];
+    const n = store.days.slice(0, 30).reduce((sum, d) => sum + d.first_downloads, 0);
+    $("mkStoreState").textContent = store.state !== "working" ? STORE_STATES[store.state] || STORE_STATES.report_changed
+      : last ? n.toLocaleString("en-GB") + (n === 1 ? " first download" : " first downloads") + " in the 30 days to " + day(last.day) + ". Apple sends each day's total the day after."
+      : "Connected. Apple hasn't sent a day yet.";
+    $("mkStoreSteps").hidden = store.state === "working";
+    $("mkStoreSteps").open = store.state !== "working" && store.state !== "apple_unavailable";
+  }
+
+  async function checkStore() {
+    const button = $("mkStoreCheck");
+    const before = await readStore();
+    button.disabled = true;
+    button.textContent = "Checking\u2026";
+    const { error } = await sb.rpc("app_store_check_now");
+    let now = null;
+    for (let i = 0; !error && i < 20 && !(now && before && now.at !== before.at); i++) {
+      await new Promise((go) => setTimeout(go, window.NAMI_STORE_WAIT || 2500));
+      now = await readStore();
+    }
+    button.disabled = false;
+    button.textContent = "Check now";
+    if (!now || !before || now.at === before.at) return toast("No answer yet. Try again in a minute.");
+    drawStore(now);
+    toast(now.state === "working" ? "It's working." : "Checked. It isn't working yet.");
+  }
+
   // ---------- GrokBot ----------
 
   const ENDPOINT = window.NAMI_CONFIG.supabaseUrl + "/functions/v1/article-writer";
@@ -342,6 +402,10 @@
       '{ "action": "marketing_numbers", "code": "ig-270104-story-payday-poll", "reach": 84, "views": 96, "profile_visits": 3, "link_clicks": 2 }',
       "Instagram drops a story's numbers after a day. Send totals as Instagram shows them and leave out any you can't see. Never guess or round one up. You don't need to do this for reels, pictures or carousels on @trynami.app, because their numbers arrive by themselves. For any other app, send them after 1, 7 and 28 days.",
       "",
+      "App Store links",
+      "Prefer website_link: someone who arrives by it keeps the campaign when they tap the App Store button. Use app_store_link only where a link should open the App Store directly, and never change it.",
+      "Apple shows a campaign only after at least 5 people have installed through it, so a small one reads as nothing at first. That doesn't mean it failed.",
+      "",
       "What not to do",
       "- Don't say a post caused downloads or sign ups. Nobody can see which person a download was. The reports show what's proved, what people told us and what is only an estimate.",
       "- Don't make up a source, medium or format. If nothing fits, ask N.",
@@ -356,6 +420,18 @@
   $("mkPostSource").replaceChildren(...PLATFORMS.map((s) => option(s, SOURCES[s])));
   $("mkPostTools").replaceChildren(...Object.keys(TOOLS).map((t) => h("label", { class: "hm-check" }, [h("input", { type: "checkbox", value: t }), TOOLS[t]])));
   $("mkPostNumbers").replaceChildren(...Object.keys(NUMBERS).map((n) => h("label", { class: "ed-field" }, [h("span", { text: NUMBERS[n] }), h("input", { class: "ed-input", id: "mkN_" + n, inputmode: "numeric", autocomplete: "off" })])));
+  $("mkStoreNames").replaceChildren(...STORE_NAMES.map(([name, what]) => {
+    const b = h("button", { class: "ed-btn small", type: "button", text: "Copy name", "aria-label": "Copy " + name });
+    b.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(name);
+        toast("Name copied");
+      } catch (_) {
+        toast("Select the name and copy it");
+      }
+    };
+    return h("div", { class: "mk-link" }, [h("div", {}, [h("code", { text: name }), h("small", { text: what, style: "margin-bottom:0" })]), b]);
+  }));
   drawKinds();
 
   $("openMarketing").onclick = async () => {
@@ -364,6 +440,7 @@
     clearError();
     drawLinks();
     await load();
+    drawStore(await readStore());
   };
   $("marketingBack").onclick = () => K.backHome();
   $("mkSource").onchange = () => { drawKinds(); drawLinks(); };
@@ -382,6 +459,7 @@
   $("mkPostCancel").onclick = () => ($("mkPostForm").hidden = true);
   $("mkPostForm").onsubmit = savePost;
   $("mkPostDelete").onclick = () => remove("marketing_posts", post, "mkPostForm", "Delete this post?", "It comes out of the reports too. The post itself stays where it was published.");
+  $("mkStoreCheck").onclick = checkStore;
   $("mkCopyAgent").onclick = async () => {
     try {
       await navigator.clipboard.writeText(agentText());
