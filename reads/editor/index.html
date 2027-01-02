@@ -95,6 +95,7 @@ permalink: /reads/editor/
     <span class="ed-spacer"></span>
     <a class="ed-btn small" href="{{ '/reads/' | relative_url }}" target="_blank" rel="noopener">View the site</a>
     <button class="ed-btn small" id="openMessages">Home messages</button>
+    <button class="ed-btn small" id="openMarketing">Marketing</button>
     <button class="ed-btn small" id="openTopics">Topics</button>
     <button class="ed-btn small" id="openWriters">Writers<span id="writersCount"></span></button>
     <button class="ed-btn primary" id="newArticle">New article</button>
@@ -250,6 +251,103 @@ permalink: /reads/editor/
 </div>
 
 <!-- Writers: outside writers such as GrokBot, each with its own key -->
+<!-- Marketing: links, posts and costs (assets/marketing.js) -->
+<div class="ed-page" id="viewMarketing" hidden style="max-width:980px">
+  <div class="ed-head" style="margin-bottom:16px">
+    <button class="ed-btn small" id="marketingBack">&lsaquo; All articles</button>
+    <h1 style="font-family:var(--serif);font-size:2rem;flex:0 1 auto">Marketing</h1>
+    <span class="ed-spacer"></span>
+    <a class="ed-btn small" href="https://eu.posthog.com/project/134383/dashboards" id="mkDashboard" target="_blank" rel="noopener">See the results</a>
+  </div>
+  <div id="mkError" class="ed-error" hidden></div>
+
+  <div id="mkAll">
+  <div class="ed-card">
+    <h2>Make a link</h2>
+    <p class="ed-hint">Use a link from here every time you share Nami. It tells the reports which campaign each visit and download came from.</p>
+    <form id="mkLinkForm" novalidate>
+      <div class="ed-row">
+        <label class="ed-field"><span>Where you'll share it</span><select class="ed-select" id="mkSource"></select></label>
+        <label class="ed-field"><span>What kind</span><select class="ed-select" id="mkMedium"></select></label>
+      </div>
+      <div class="ed-row">
+        <label class="ed-field"><span>Campaign</span><input class="ed-input" id="mkCampaign" maxlength="60" placeholder="Payday week" autocomplete="off" /><small id="mkCampaignNote">What it's for, in a few words. Use the same name again for the same campaign.</small></label>
+        <label class="ed-field" id="mkCreatorField" hidden><span>Creator</span><input class="ed-input" id="mkCreator" maxlength="41" placeholder="@mia.money" autocomplete="off" /><small>Their handle. Each creator is counted on their own.</small></label>
+      </div>
+      <div id="mkLinks" hidden>
+        <div class="mk-link"><div><strong>To Nami's website</strong><small>Best for a bio, a story or an ad. Counts visits and taps on the App Store button.</small><code id="mkSiteLink"></code></div><button class="ed-btn small" type="button" id="mkCopySite">Copy</button></div>
+        <div class="mk-link"><div><strong>Straight to the App Store</strong><small id="mkStoreNote"></small><code id="mkStoreLink"></code></div><button class="ed-btn small" type="button" id="mkCopyStore">Copy</button></div>
+      </div>
+      <p class="ed-hint" id="mkSaved" aria-live="polite" style="margin:10px 0 0"></p>
+    </form>
+  </div>
+
+  <div class="ed-card">
+    <div class="ed-head"><h2 style="flex:0 1 auto">Costs</h2><span class="ed-spacer"></span><button class="ed-btn small" type="button" id="mkAddCost">Add a cost</button></div>
+    <p class="ed-hint" id="mkCostSum">Subscriptions like GrokBot and Higgsfield, ads and creators. The reports use these to work out what each customer cost.</p>
+    <form id="mkCostForm" class="mk-form" hidden novalidate>
+      <div class="ed-row">
+        <label class="ed-field"><span>What it's for</span><input class="ed-input" id="mkCostName" maxlength="60" placeholder="Higgsfield" autocomplete="off" /></label>
+        <label class="ed-field"><span>Kind</span><select class="ed-select" id="mkCostKind">
+          <option value="tool">A tool or subscription</option><option value="ads">Ads</option><option value="creator">A creator</option><option value="production">Making content</option><option value="other">Something else</option>
+        </select></label>
+      </div>
+      <div class="ed-row">
+        <label class="ed-field"><span>Amount in pounds</span><input class="ed-input" id="mkCostAmount" inputmode="decimal" placeholder="24.00" autocomplete="off" /><small>What you were charged, with VAT. In pounds, from your statement.</small></label>
+        <label class="ed-field"><span>How often</span><select class="ed-select" id="mkCostRepeats"><option value="monthly">Every month</option><option value="yearly">Every year</option><option value="once">Once</option></select></label>
+      </div>
+      <div class="ed-row">
+        <label class="ed-field"><span id="mkCostStartLabel">First paid</span><input class="ed-input" type="date" id="mkCostStart" min="2026-01-01" /></label>
+        <label class="ed-field" id="mkCostEndField"><span>Cancelled on</span><input class="ed-input" type="date" id="mkCostEnd" /><small>Leave empty while you still pay it.</small></label>
+      </div>
+      <div class="ed-row">
+        <label class="ed-field"><span>How much of it is for Nami</span><select class="ed-select" id="mkCostShare"></select><small>Less than all of it if it also makes things for your other products.</small></label>
+        <label class="ed-field"><span>Campaign</span><select class="ed-select" id="mkCostCampaign"></select><small>Only if it paid for one campaign, such as an ad or a creator.</small></label>
+      </div>
+      <div class="ed-head"><button class="ed-btn" type="button" id="mkCostCancel">Close</button><button class="ed-btn danger" type="button" id="mkCostDelete" hidden>Delete</button><span class="ed-spacer"></span><button class="ed-btn primary" type="submit">Save</button></div>
+    </form>
+    <ul class="ed-list" id="mkCosts"></ul>
+  </div>
+
+  <div class="ed-card">
+    <div class="ed-head"><h2 style="flex:0 1 auto">Posts</h2><span class="ed-spacer"></span><button class="ed-btn small" type="button" id="mkAddPost">Add a post</button></div>
+    <p class="ed-hint">What went out, what it took to make and how it did. GrokBot can keep this up to date for you.</p>
+    <form id="mkPostForm" class="mk-form" hidden novalidate>
+      <label class="ed-field"><span>Title</span><input class="ed-input" id="mkPostTitle" maxlength="120" placeholder="Three payday habits" autocomplete="off" /></label>
+      <div class="ed-row">
+        <label class="ed-field"><span>Where</span><select class="ed-select" id="mkPostSource"></select></label>
+        <label class="ed-field"><span>Format</span><select class="ed-select" id="mkPostFormat"><option value="reel">Reel or Short</option><option value="carousel">Carousel</option><option value="image">Image</option><option value="story">Story</option><option value="video">Longer video</option><option value="text">Text</option></select></label>
+        <label class="ed-field"><span>Went out</span><input class="ed-input" type="datetime-local" id="mkPostWhen" /></label>
+      </div>
+      <div class="ed-row">
+        <label class="ed-field"><span>Link to the post</span><input class="ed-input" type="url" id="mkPostUrl" placeholder="https://www.instagram.com/reel/..." /></label>
+        <label class="ed-field"><span>Campaign</span><select class="ed-select" id="mkPostCampaign"></select></label>
+      </div>
+      <div class="ed-row">
+        <div class="ed-field"><span>Made with</span><div id="mkPostTools"></div></div>
+        <label class="ed-field"><span>Higgsfield credits used</span><input class="ed-input" id="mkPostCredits" inputmode="decimal" autocomplete="off" /></label>
+        <label class="ed-field"><span>Extra cost in pounds</span><input class="ed-input" id="mkPostCost" inputmode="decimal" autocomplete="off" /><small>On top of subscriptions.</small></label>
+      </div>
+      <details class="ed-more"><summary>How it did so far</summary><div class="mk-numbers" id="mkPostNumbers"></div><small class="ed-hint">Totals from Instagram's own Insights. Leave out any you can't see.</small></details>
+      <div class="ed-head" style="margin-top:14px"><button class="ed-btn" type="button" id="mkPostCancel">Close</button><button class="ed-btn danger" type="button" id="mkPostDelete" hidden>Delete</button><span class="ed-spacer"></span><button class="ed-btn primary" type="submit">Save</button></div>
+    </form>
+    <ul class="ed-list" id="mkPosts"></ul>
+  </div>
+
+  <div class="ed-card">
+    <h2>Campaigns</h2>
+    <p class="ed-hint">Every campaign you've made a link for. Tap one to get its links again.</p>
+    <ul class="ed-list" id="mkCampaigns"></ul>
+  </div>
+
+  <div class="ed-card">
+    <h2>Let GrokBot do it</h2>
+    <p class="ed-hint">GrokBot can make its own links and log each post with its numbers, using the writer key it already has. It can't see or change costs. Copy this once and paste it into GrokBot.</p>
+    <button class="ed-btn primary" type="button" id="mkCopyAgent">Copy the instructions</button>
+  </div>
+  </div>
+</div>
+
 <!-- Home messages: the card at the top of Home in the app -->
 <div class="ed-page" id="viewMessages" hidden style="max-width:980px">
   <div class="ed-head" style="margin-bottom:16px">
@@ -439,5 +537,7 @@ permalink: /reads/editor/
 <script src="{{ '/assets/article-charts.js' | relative_url }}"></script>
 <script src="{{ '/assets/editor.js' | relative_url }}"></script>
 <script src="{{ '/assets/home-messages.js' | relative_url }}"></script>
+<script src="{{ '/assets/campaign.js' | relative_url }}"></script>
+<script src="{{ '/assets/marketing.js' | relative_url }}"></script>
 </body>
 </html>

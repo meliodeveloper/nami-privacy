@@ -172,6 +172,14 @@ permalink: /reads/write/
       <div id="preview"><p class="ed-hint" style="padding:16px">Paste the article and press Check to see it here.</p></div>
     </div>
   </div>
+  <div class="ed-card" id="marketingLog" style="margin-top:22px">
+    <h2>Marketing log</h2>
+    <p class="ed-hint">For Nami's posts on Instagram and elsewhere. Get a link, log a post or send its numbers. Paste the JSON from your marketing instructions and press Send.</p>
+    <label class="ed-field"><span>JSON</span><textarea class="ed-input" id="marketingIn" rows="5" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;font-size:0.88rem">{ "action": "marketing_guide" }</textarea></label>
+    <button class="ed-btn primary" type="button" id="marketingSend">Send</button>
+    <div id="marketingError" class="ed-error" hidden style="margin-top:12px"></div>
+    <pre id="marketingOut" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.84rem;margin:12px 0 0"></pre>
+  </div>
 </div>
 
 <div class="ed-toast" id="toast" hidden></div>

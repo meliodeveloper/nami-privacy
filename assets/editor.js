@@ -89,7 +89,7 @@
 
   function show(view) {
     shown = true;
-    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit", "viewWriters", "viewTopics", "viewMessages"])
+    for (const id of ["viewLoading", "viewSignIn", "viewNewPassword", "viewNotEditor", "viewHome", "viewEdit", "viewWriters", "viewTopics", "viewMessages", "viewMarketing"])
       $(id).hidden = id !== view;
     window.scrollTo(0, 0);
   }
