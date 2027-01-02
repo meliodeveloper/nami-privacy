@@ -269,6 +269,15 @@
     .hm-phone.hm-dark .tint-teal { --hm-fill: #1F3335; --hm-chip-ink: #A7D3D1; }
     .hm-phone.hm-dark .tint-sage { --hm-fill: #28301F; --hm-chip-ink: #B9CBA4; }
     .hm-phone.hm-dark .tint-peach { --hm-fill: #3D2A21; --hm-chip-ink: #E8B49E; }
+    .mk-form { border: 1px solid var(--hairline); border-radius: 14px; padding: 16px; margin: 4px 0 16px; background: var(--paper); }
+    .mk-form .ed-input, .mk-form .ed-select { background: var(--card); }
+    .mk-link { display: flex; gap: 12px; align-items: center; border: 1px solid var(--hairline); border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+    .mk-link > div { flex: 1; min-width: 0; }
+    .mk-link small { display: block; color: var(--ink-soft); font-size: 0.8rem; margin: 2px 0 6px; }
+    .mk-link code { display: block; font-size: 0.8rem; overflow-wrap: anywhere; color: var(--ink); background: none; padding: 0; }
+    .mk-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; }
+    .mk-amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+    .mk-empty { padding: 12px 6px; color: var(--ink-soft); font-size: 0.92rem; }
     .hm-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .hm-row-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hm-row-meta { font-size: 0.8rem; color: var(--ink-soft); }

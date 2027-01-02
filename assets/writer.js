@@ -555,6 +555,31 @@
     window.scrollTo(0, 0);
   };
 
+  // ---------- marketing log ----------
+
+  $("marketingSend").onclick = async () => {
+    setBox("marketingError", "");
+    $("marketingOut").hidden = true;
+    let body;
+    try {
+      body = JSON.parse($("marketingIn").value);
+    } catch (_) {
+      return setBox("marketingError", "That isn't valid JSON. Check the quotes, commas and brackets.");
+    }
+    if (!body || !/^marketing_/.test(String(body.action))) {
+      return setBox("marketingError", "Start with an action: marketing_guide, marketing_link, marketing_post or marketing_numbers.");
+    }
+    $("marketingSend").disabled = true;
+    try {
+      $("marketingOut").textContent = JSON.stringify(await api(body.action, body), null, 2);
+      $("marketingOut").hidden = false;
+    } catch (error) {
+      setBox("marketingError", error.message);
+    } finally {
+      $("marketingSend").disabled = false;
+    }
+  };
+
   // ---------- start ----------
 
   const kept = store("local", TEXT_STORE);
