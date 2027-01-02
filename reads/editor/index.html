@@ -334,6 +334,22 @@ permalink: /reads/editor/
     <ul class="ed-list" id="mkPosts"></ul>
   </div>
 
+  <div class="ed-card" id="mkStoreCard" hidden>
+    <div class="ed-head"><h2 style="flex:0 1 auto">App Store downloads</h2><span class="ed-spacer"></span><button class="ed-btn small" type="button" id="mkStoreCheck">Check now</button></div>
+    <p class="ed-hint" id="mkStoreState" aria-live="polite"></p>
+    <details class="ed-more" id="mkStoreSteps"><summary>How to connect it</summary>
+      <ol class="mk-steps">
+        <li>In App Store Connect, open <a href="https://appstoreconnect.apple.com/access/integrations/api" target="_blank" rel="noopener">Users and Access, Integrations</a>. Under Team Keys, press the plus button.</li>
+        <li>Name it <strong>Nami reports</strong>, set Access to <strong>Sales and Reports</strong> and nothing else, and press Generate. This key can read reports and can't change anything.</li>
+        <li>Press Download next to the new key. Apple lets you do this once, so keep the file somewhere safe.</li>
+        <li>Open <a href="https://supabase.com/dashboard/project/kqvizwbvbhzjixzrptqx/functions/secrets" target="_blank" rel="noopener">Nami's secrets in Supabase</a> and add these four, with the names exactly as they are here:
+          <div id="mkStoreNames"></div>
+        </li>
+        <li>Come back here and press <strong>Check now</strong>.</li>
+      </ol>
+    </details>
+  </div>
+
   <div class="ed-card">
     <h2>Campaigns</h2>
     <p class="ed-hint">Every campaign you've made a link for. Tap one to get its links again.</p>
