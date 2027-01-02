@@ -309,7 +309,7 @@
     await load();
   }
 
-  // ---------- App Store downloads ----------
+  // ---------- App Store numbers ----------
 
   // Read by Nami's server with a key that is never on this page: here it is
   // only said whether that works, and what to put right when it doesn't.
@@ -320,7 +320,7 @@
     ["APPLE_VENDOR_NUMBER", "The number under your company's name, top left in Payments and Financial Reports."],
   ];
   const STORE_STATES = {
-    no_key: "Not connected yet. Connect it once and each day's downloads go to the dashboard by themselves.",
+    no_key: "Not connected yet. Connect it once and each day's downloads, views and sales go to the dashboard by themselves.",
     key_unreadable: "The key can't be read. Paste everything in the downloaded file into APPLE_REPORTS_KEY again, its first and last lines included.",
     key_refused: "Apple didn't accept the key. Check that APPLE_REPORTS_KEY_ID and APPLE_REPORTS_ISSUER_ID belong to the key you pasted, and that it's still active.",
     key_not_allowed: "Apple says this key can't read reports. Make a new one with Access set to Sales and Reports.",
@@ -329,14 +329,38 @@
     apple_unavailable: "Apple didn't answer. Nami tries again every hour.",
   };
 
+  // Views, sources and campaigns: a second kind of report, which Apple makes only
+  // once it has been asked to.
+  const REPORT_STATES = {
+    not_requested: "Views and campaigns: Apple hasn't been asked to make these yet. Ask Claude to set it up.",
+    being_made: "Views and campaigns: Apple is making the first ones. That takes one to two days.",
+    stopped: "Views and campaigns: Apple stopped making these because nothing read them for a while. Ask Claude to start them again.",
+    key_refused: "Views and campaigns: Apple didn't accept the key. Nami tries again every hour.",
+    key_not_allowed: "Views and campaigns: this key isn't allowed to read them. Check that its Access is Sales and Reports.",
+    report_changed: "Views and campaigns: Apple's report doesn't look the way Nami expects, so it wasn't counted. Ask Claude to look at it.",
+    apple_unavailable: "Views and campaigns: Apple didn't answer. Nami tries again every hour.",
+  };
+
   async function readStore() {
     const since = new Date(Date.now() - 31 * 86400000).toISOString().slice(0, 10);
-    const [status, days] = await Promise.all([
-      sb.from("app_store_status").select("state, checked_at").maybeSingle(),
+    const [status, days, seen] = await Promise.all([
+      sb.from("app_store_status").select("state, checked_at, reports_state, reports_checked_at").maybeSingle(),
       sb.from("app_store_days").select("day, first_downloads").gte("day", since).order("day", { ascending: false }),
+      sb.from("app_store_reports").select("period, rows").eq("report", "engagement").eq("granularity", "daily").gte("period", since).order("period", { ascending: false }),
     ]);
-    if (status.error || days.error) return null;
-    return { state: status.data ? status.data.state : "no_key", at: status.data ? status.data.checked_at : "", days: days.data || [] };
+    if (status.error || days.error || seen.error) return null;
+    const s = status.data || { state: "no_key" };
+    return { state: s.state, at: s.checked_at || "", reports: s.reports_state, reportsAt: s.reports_checked_at || "", days: days.data || [], seen: seen.data || [] };
+  }
+
+  const count = (n, one, many) => n.toLocaleString("en-GB") + " " + (n === 1 ? one : many);
+
+  function reportsLine(store) {
+    if (store.state !== "working" || !store.reports) return "";
+    if (store.reports !== "working") return REPORT_STATES[store.reports] || REPORT_STATES.report_changed;
+    if (!store.seen.length) return "Views and campaigns: connected. Apple hasn't sent a day yet.";
+    const sum = (name) => store.seen.slice(0, 30).reduce((all, d) => all + d.rows.reduce((n, row) => n + (row[name] || 0), 0), 0);
+    return "Seen " + count(sum("impressions"), "time", "times") + " on the App Store, with " + count(sum("page_views"), "page view", "page views") + ", in the 30 days to " + day(store.seen[0].period) + ".";
   }
 
   function drawStore(store) {
@@ -344,9 +368,15 @@
     if (!store) return;
     const last = store.days[0];
     const n = store.days.slice(0, 30).reduce((sum, d) => sum + d.first_downloads, 0);
-    $("mkStoreState").textContent = store.state !== "working" ? STORE_STATES[store.state] || STORE_STATES.report_changed
-      : last ? n.toLocaleString("en-GB") + (n === 1 ? " first download" : " first downloads") + " in the 30 days to " + day(last.day) + ". Apple sends each day's total the day after."
+    // It checks every hour, so a check this old means the checking itself stopped.
+    const quiet = store.at && Date.now() - new Date(store.at) > 6 * 3600000;
+    $("mkStoreState").textContent = quiet ? "Nami last checked on " + day(store.at) + " and should check every hour. Press Check now. If that doesn't help, ask Claude to look at it."
+      : store.state !== "working" ? STORE_STATES[store.state] || STORE_STATES.report_changed
+      : last ? count(n, "first download", "first downloads") + " in the 30 days to " + day(last.day) + ". Apple sends each day's total the day after."
       : "Connected. Apple hasn't sent a day yet.";
+    const line = quiet ? "" : reportsLine(store);
+    $("mkStoreReports").textContent = line;
+    $("mkStoreReports").hidden = !line;
     $("mkStoreSteps").hidden = store.state === "working";
     $("mkStoreSteps").open = store.state !== "working" && store.state !== "apple_unavailable";
   }
@@ -358,7 +388,7 @@
     button.textContent = "Checking\u2026";
     const { error } = await sb.rpc("app_store_check_now");
     let now = null;
-    for (let i = 0; !error && i < 20 && !(now && before && now.at !== before.at); i++) {
+    for (let i = 0; !error && i < 20 && !(now && before && now.at !== before.at && now.reportsAt !== before.reportsAt); i++) {
       await new Promise((go) => setTimeout(go, window.NAMI_STORE_WAIT || 2500));
       now = await readStore();
     }
